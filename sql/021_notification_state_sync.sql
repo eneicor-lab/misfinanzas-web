@@ -1,6 +1,8 @@
 -- Application notification-state capability. It never reads balances, passwords or financial records.
 -- Keeps the existing notifications module/RLS and financial authentication unchanged. No new table.
 BEGIN;
+-- Schema visibility is required to invoke this capability RPC; no table privileges are granted.
+GRANT USAGE ON SCHEMA mf_next TO anon;
 CREATE OR REPLACE FUNCTION mf_next.native_notification_register(p_device uuid,p_token text,p_enabled boolean DEFAULT true)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE owner uuid:=auth.uid();sid uuid;row_revision integer;payload jsonb;registry jsonb;devices jsonb;device jsonb;answer jsonb;
@@ -75,7 +77,7 @@ BEGIN
  END IF;
  result:='[]';
  IF revision<>p_revision OR changed THEN FOR notice IN SELECT value FROM jsonb_array_elements(payload) WHERE value->>'id'<>'__mf_notification_devices__' LOOP
-  result:=result||jsonb_build_array(jsonb_build_object('id',encode(sha256(convert_to(notice->>'id','UTF8')),'hex'),'read',notice->'read','resolved',notice->'resolved','cancelled',notice->'cancelled','dismissed',notice->'dismissed','at',coalesce(extract(epoch FROM (coalesce(notice->>'reminderAt',notice->>'activationAt',notice->>'createdAt'))::timestamptz)*1000,0),'type',coalesce(notice->>'nativeType','other'),'module',CASE WHEN notice->>'module' IN ('schedules','credit','planning','calendar','notifications','backups','status') THEN notice->>'module' ELSE 'notifications' END,'critical',notice->>'kind'='critical' AND notice->'active'='true'::jsonb));
+  result:=result||jsonb_build_array(jsonb_build_object('id',encode(sha256(convert_to(notice->>'id','UTF8')),'hex'),'read',notice->'read','resolved',notice->'resolved','cancelled',notice->'cancelled','dismissed',notice->'dismissed','at',coalesce(extract(epoch FROM (coalesce(notice->>'reminderAt',notice->>'activationAt',notice->>'createdAt'))::timestamptz)*1000,0),'type',coalesce(notice->>'nativeType','other'),'module',CASE WHEN notice->>'module' IN ('schedules','credit','planning','calendar','notifications','backups','status') THEN notice->>'module' ELSE 'notifications' END,'createdAt',coalesce(extract(epoch FROM (notice->>'createdAt')::timestamptz)*1000,0),'attentionPending',coalesce(notice->'attentionPending',notice->'financialPending','false'::jsonb),'critical',coalesce((notice->>'kind'='critical' OR notice->'critical'='true'::jsonb) AND notice->'active'='true'::jsonb,false)));
  END LOOP;END IF;
  RETURN jsonb_build_object('authorized',true,'revision',revision,'lastSeq',last_seq,'ack',ack,'unchanged',revision=p_revision AND NOT changed,'rows',result,'preferences',(SELECT m.payload->'nativeNotifications' FROM mf_next.module_state m WHERE m.owner_id=owner AND m.module='preferences'));
 END $$;
