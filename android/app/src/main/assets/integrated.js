@@ -1,5 +1,5 @@
-import {openCurrentAccess} from './current-access.js?v=2.7.4';
-import {Vault} from './private-vault.js?v=2.7.4';
+import {openCurrentAccess} from './current-access.js?v=2.7.5';
+import {Vault} from './private-vault.js?v=2.7.5';
 const $=id=>document.getElementById(id),nativeStorage=window.localStorage;
 const vault=new Vault({storage:nativeStorage,crypto,locks:navigator.locks,nativeBiometric:!!window.MF_BIO});
 const E=MF_UNIFIED_LEDGER.createEngine(MF_BANK,MF49_LEDGER,MF_SAFETY),P=MF_PLANNING;
@@ -181,6 +181,6 @@ if(window.MF_NATIVE){const nativeButton=button('Recordatorios Android',async()=>
 function handleRecoveryLink(){if(new URLSearchParams(location.hash.replace(/^#/,'' )).get('type')!=='recovery')return;const fragment=location.hash;history.replaceState(null,'',location.pathname+location.search);form('Recuperar contraseña',[field('newPassword','Nueva contraseña','password',''),field('confirmPassword','Confirmar nueva contraseña','password','')],async d=>{if(d.newPassword!==d.confirmPassword)throw Error('Las contraseñas no coinciden');await api.recoverPassword(fragment,d.newPassword);closingSession=true;$('loginForm').hidden=true;try{await api.logout();}catch{}finally{closingSession=false;$('loginForm').hidden=false;$('access').hidden=false;}$('editFields').replaceChildren();$('accessStatus').textContent='Contraseña actualizada. Inicia sesión. Se usará únicamente tu contraseña vigente; cualquier copia cifrada anterior se conservará sin borrarla.';});}
 window.addEventListener('hashchange',handleRecoveryLink);handleRecoveryLink();
 // Install the existing transition only after this document owns the shared session and vault.
-window.MF_VAULT_CONTEXT=vault;const transition=document.createElement('script');transition.src='release-transition.js?v=2.7.4';transitionReady=new Promise((resolve,reject)=>{transition.onload=resolve;transition.onerror=()=>reject(Error('No se pudo cargar la transición privada. Recarga la aplicación.'));});document.body.append(transition);
+window.MF_VAULT_CONTEXT=vault;const transition=document.createElement('script');transition.src='release-transition.js?v=2.7.5';transitionReady=new Promise((resolve,reject)=>{transition.onload=resolve;transition.onerror=()=>reject(Error('No se pudo cargar la transición privada. Recarga la aplicación.'));});document.body.append(transition);
 
 if(window.MF_BIO){const access=button('Ingresar con huella',biometricEntry);access.id='bioAccess';access.hidden=true;$('loginForm').querySelector('.actions').append(access);const unlock=button('Desbloquear con huella',biometricEntry);unlock.id='bioUnlock';unlock.hidden=true;$('unlockForm').append(unlock);bioControls();}
