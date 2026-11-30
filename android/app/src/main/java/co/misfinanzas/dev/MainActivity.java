@@ -23,10 +23,12 @@ import androidx.webkit.WebViewAssetLoader.AssetsPathHandler;
 public final class MainActivity extends Activity {
     private WebView webView;
     private BiometricAccess biometric;
+    private DownloadExport downloads;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         biometric = new BiometricAccess(this);
+        downloads = new DownloadExport(this);
         webView = new WebView(this);
         FrameLayout root = new FrameLayout(this);
         root.addView(webView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -81,7 +83,11 @@ public final class MainActivity extends Activity {
                         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},17);
                     } else if("prepareState".equals(data.optString("type")))response.put("registration",NotificationState.prepare(this,data.getString("owner")));
                     else if("activateState".equals(data.optString("type")))NotificationState.activate(this,data);
-                    else if("stateStatus".equals(data.optString("type")))response.put("status",NotificationState.status(this));
+                    else if("stateStatus".equals(data.optString("type"))){org.json.JSONObject status=NotificationState.status(this);status.put("permission",((android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE)).areNotificationsEnabled());response.put("status",status);}
+                    else if("downloadStart".equals(data.optString("type")))response.put("downloadToken",downloads.start(data).getString("downloadToken"));
+                    else if("downloadChunk".equals(data.optString("type")))downloads.chunk(data);
+                    else if("downloadFinish".equals(data.optString("type"))){downloads.finish(data,result->{try{result.put("id",requestId);reply.postMessage(result.toString());}catch(Exception ignored){}});return;}
+                    else if("notificationSettings".equals(data.optString("type"))){startActivity(new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));}
                     else if("clearState".equals(data.optString("type")))NotificationState.clear(this);
                     else if("syncState".equals(data.optString("type")))NotificationState.schedule(this,true);
                     else if("noticeRoute".equals(data.optString("type"))){String hash=getIntent().getStringExtra("mf_notice");if(hash!=null&&hash.matches("[a-f0-9]{64}")){response.put("notificationHash",hash);response.put("module",getIntent().getStringExtra("mf_module"));getIntent().removeExtra("mf_notice");}}
@@ -120,7 +126,9 @@ public final class MainActivity extends Activity {
             super.onBackPressed();
         }
     }
+    @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==DownloadExport.PICK)downloads.result(resultCode,data);}
     @Override protected void onDestroy() {
+        if(downloads!=null)downloads.close();
         if (webView != null) { webView.destroy(); webView = null; }
         super.onDestroy();
     }
