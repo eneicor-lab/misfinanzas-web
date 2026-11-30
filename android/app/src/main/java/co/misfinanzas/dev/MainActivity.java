@@ -22,9 +22,11 @@ import androidx.webkit.WebViewAssetLoader.AssetsPathHandler;
 /** DEV-only offline UI; never point this activity at the production Supabase project. */
 public final class MainActivity extends Activity {
     private WebView webView;
+    private BiometricAccess biometric;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
+        biometric = new BiometricAccess(this);
         webView = new WebView(this);
         FrameLayout root = new FrameLayout(this);
         root.addView(webView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -65,6 +67,10 @@ public final class MainActivity extends Activity {
             }
         });
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(webView,"MF_BIO",Collections.singleton("https://appassets.androidplatform.net"),(view,message,origin,isMainFrame,reply)->{
+                if(!isMainFrame||!"https".equals(origin.getScheme())||!"appassets.androidplatform.net".equals(origin.getHost()))return;
+                try{org.json.JSONObject request=new org.json.JSONObject(message.getData());String id=request.getString("id");if(id.length()>80)return;biometric.handle(request,response->{try{response.put("id",id);reply.postMessage(response.toString());}catch(Exception ignored){}});}catch(Exception ignored){}
+            });
             WebViewCompat.addWebMessageListener(webView,"MF_NATIVE",Collections.singleton("https://appassets.androidplatform.net"),(view,message,origin,isMainFrame,reply)->{
                 if(!isMainFrame||!"https".equals(origin.getScheme())||!"appassets.androidplatform.net".equals(origin.getHost()))return;
                 try {
