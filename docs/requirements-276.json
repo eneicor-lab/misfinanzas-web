@@ -1,0 +1,210 @@
+{
+  "version": "2.7.6",
+  "baseline": "9890a5a2712863ce70bdcf9be41795d530d5718a",
+  "requirements": [
+    {
+      "id": "AYU-01",
+      "title": "Centro de ayuda",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-02",
+      "title": "Búsqueda local",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-03",
+      "title": "Contexto de campo",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-04",
+      "title": "Ayuda de módulo",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-05",
+      "title": "Procedimientos",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-06",
+      "title": "Ejemplos ficticios",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-07",
+      "title": "Preguntas y errores",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-08",
+      "title": "Manual consultable/descargable",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-09",
+      "title": "Contenido único versionado",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-10",
+      "title": "Trazabilidad de contenido",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-11",
+      "title": "Ayuda offline",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-12",
+      "title": "Sin servicios externos",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-13",
+      "title": "Cobertura funcional",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-14",
+      "title": "Accesibilidad responsive",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-15",
+      "title": "Novedades",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "ASI-01",
+      "title": "Configuración inicial",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "ASI-02",
+      "title": "Respaldo y recuperación",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "ASI-03",
+      "title": "Notificaciones",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "ASI-04",
+      "title": "Financiación",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "ASI-05",
+      "title": "Obligaciones complejas",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "ASI-06",
+      "title": "Seguridad y acceso",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "ASI-07",
+      "title": "Conciliación",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "GFI-01",
+      "title": "Conciliación",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "GFI-02",
+      "title": "Calendario",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "GFI-03",
+      "title": "Flujo proyectado",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "GFI-04",
+      "title": "Alertas preventivas",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "GFI-05",
+      "title": "Cierre mensual",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "OPE-01",
+      "title": "Búsqueda global",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "OPE-02",
+      "title": "Plantillas",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "OPE-03",
+      "title": "Duplicar movimientos",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "OPE-04",
+      "title": "Excel y CSV",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "OPE-05",
+      "title": "Estado de funcionamiento",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    }
+  ],
+  "excluded": [
+    "IA conversacional",
+    "Conexiones bancarias automáticas",
+    "Adjuntos",
+    "Papelera financiera general"
+  ],
+  "constraints": [
+    "Un titular",
+    "No ejecutar Lanzar definitiva",
+    "Sin instalaciones PC ni servicios nuevos",
+    "Reutilizar motores y evidencias"
+  ]
+}
