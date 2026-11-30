@@ -48,3 +48,9 @@ export OPS_SNAPSHOT="$RUNNER_TEMP/operations-book.json"
 node tests/operations-276.test.cjs
 node tests/notification-state.test.cjs
 node tests/shared-notification-real-276.cjs
+
+if [[ "${MF_COMMIT_MESSAGE:-}" == *"[focused-ui]"* ]]; then
+ node tests/notification-reconcile-276.test.cjs
+ node tests/help-export-276.test.cjs
+ npx playwright test --config=playwright.operations-276.config.cjs
+fi

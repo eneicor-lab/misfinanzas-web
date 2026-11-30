@@ -24,6 +24,7 @@ public final class MainActivity extends Activity {
     private WebView webView;
     private BiometricAccess biometric;
     private DownloadExport downloads;
+    private android.webkit.ValueCallback<android.net.Uri[]> fileChoice;private boolean systemPicker;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
@@ -53,6 +54,7 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", new AssetsPathHandler(this)).build();
+        webView.setWebChromeClient(new android.webkit.WebChromeClient(){@Override public boolean onShowFileChooser(WebView view,android.webkit.ValueCallback<android.net.Uri[]> callback,FileChooserParams parameters){if(fileChoice!=null)fileChoice.onReceiveValue(null);fileChoice=callback;systemPicker=true;try{startActivityForResult(new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("application/json"),2765);return true;}catch(Exception e){systemPicker=false;fileChoice=null;callback.onReceiveValue(null);return true;}}});
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
@@ -86,7 +88,7 @@ public final class MainActivity extends Activity {
                     else if("stateStatus".equals(data.optString("type"))){org.json.JSONObject status=NotificationState.status(this);status.put("permission",((android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE)).areNotificationsEnabled());response.put("status",status);}
                     else if("downloadStart".equals(data.optString("type")))response.put("downloadToken",downloads.start(data).getString("downloadToken"));
                     else if("downloadChunk".equals(data.optString("type")))downloads.chunk(data);
-                    else if("downloadFinish".equals(data.optString("type"))){downloads.finish(data,result->{try{result.put("id",requestId);reply.postMessage(result.toString());}catch(Exception ignored){}});return;}
+                    else if("downloadFinish".equals(data.optString("type"))){systemPicker=true;downloads.finish(data,result->{systemPicker=false;try{result.put("id",requestId);reply.postMessage(result.toString());}catch(Exception ignored){}});return;}
                     else if("notificationSettings".equals(data.optString("type"))){startActivity(new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));}
                     else if("clearState".equals(data.optString("type")))NotificationState.clear(this);
                     else if("syncState".equals(data.optString("type")))NotificationState.schedule(this,true);
@@ -115,7 +117,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();NotificationState.schedule(this,true);try{ReminderReceiver.deliver(this);}catch(Exception ignored){}}
     @Override protected void onNewIntent(android.content.Intent intent){super.onNewIntent(intent);setIntent(intent);if(webView!=null)webView.evaluateJavascript("window.dispatchEvent(new Event('mf:native-notice'))",null);}
     @Override protected void onPause() {
-        if (webView != null) webView.evaluateJavascript("if(window.MF_PRIVATE_LOCK)MF_PRIVATE_LOCK()", null);
+        if (!systemPicker&&webView != null) webView.evaluateJavascript("if(window.MF_PRIVATE_LOCK)MF_PRIVATE_LOCK()", null);
         super.onPause();
     }
     /** Preserve the same in-app navigation behavior as the web version. */
@@ -126,9 +128,9 @@ public final class MainActivity extends Activity {
             super.onBackPressed();
         }
     }
-    @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==DownloadExport.PICK)downloads.result(resultCode,data);}
+    @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==DownloadExport.PICK){systemPicker=false;downloads.result(resultCode,data);}if(requestCode==2765){systemPicker=false;if(fileChoice!=null){fileChoice.onReceiveValue(resultCode==RESULT_OK&&data!=null&&data.getData()!=null?new android.net.Uri[]{data.getData()}:null);fileChoice=null;}}}
     @Override protected void onDestroy() {
-        if(downloads!=null)downloads.close();
+        if(fileChoice!=null){fileChoice.onReceiveValue(null);fileChoice=null;}if(downloads!=null)downloads.close();
         if (webView != null) { webView.destroy(); webView = null; }
         super.onDestroy();
     }

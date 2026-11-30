@@ -24,6 +24,7 @@ jobs:
         image: axllent/mailpit:v1.34.0
         ports: ['1025:1025','8025:8025']
     env:
+      MF_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
       PGPASSWORD: synthetic-auth-db-only
       PGHOST: localhost
       PGUSER: postgres
@@ -64,6 +65,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Existing browser dependency for changed workflows only
+        if: contains(github.event.head_commit.message, '[focused-ui]')
+        run: npm install --ignore-scripts --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: Exercise integrated UI with real isolated services
         env:
           MF_QA_CONTAINER: ${{ job.services.postgres.id }}
