@@ -35,7 +35,7 @@ export PGRST_DB_URI=postgres://postgres:synthetic-auth-db-only@127.0.0.1:5432/po
 /tmp/mf-postgrest/postgrest > /tmp/mf-ui-postgrest.log 2>&1 & rest_pid=$!
 for i in $(seq 1 40); do if curl --fail --silent http://127.0.0.1:3001/ >/dev/null; then break; fi; sleep 1; done
 
-node -e "const fs=require('fs');const v=fs.readFileSync('tests/catalog-restored-274.json','utf8');fs.writeFileSync(process.env.RUNNER_TEMP+'/catalog-fixture.sql',"INSERT INTO mf_next.module_state(owner_id,module,revision,payload) SELECT owner_id,'catalogs',2,'"+v.replaceAll("'","''")+"'::jsonb FROM mf_next.app_owner;");"
+node tests/seed-catalog-fixture-274.cjs
 docker cp "$RUNNER_TEMP/catalog-fixture.sql" "$MF_QA_CONTAINER:/catalog-fixture.sql"
 pg -d postgres -f /catalog-fixture.sql
 npx playwright test --config=playwright.integrated.config.cjs --project=desktop-1366 --workers=1 --grep 'focused274'
