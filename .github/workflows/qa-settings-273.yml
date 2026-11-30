@@ -1,4 +1,4 @@
-name: MisFinanzas 2.7.3 accounts profile and settings
+name: MisFinanzas 2.7.3 integrated settings and FIN-01
 on:
   push:
     branches: [integration/misfinanzas-2.7.3]
