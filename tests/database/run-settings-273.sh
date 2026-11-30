@@ -43,7 +43,8 @@ DO $$ DECLARE v jsonb;r integer;BEGIN
  IF jsonb_array_length(v->'categories')<>112 OR r<>1 OR NOT v?'original_catalog_restore_backup' THEN RAISE EXCEPTION 'Original catalog restoration or idempotency failed';END IF;
 END $$;
 SQL
-npx playwright test --config=playwright.integrated.config.cjs --project=desktop-1366 --grep 'settings 273|FIN01 Coomeva'
+npx playwright test --config=playwright.integrated.config.cjs --project=desktop-1366 --workers=1 --grep 'settings 273'
+npx playwright test --config=playwright.integrated.config.cjs --project=desktop-1366 --workers=1 --grep 'FIN01 Coomeva'
 # Reapplying after a user's rename must preserve it and add nothing.
 pg -d postgres -f /sql/018_restore_original_catalogs.sql
 if [[ -z "${MF_PRIVATE_RELEASE_QA:-}" ]]; then
