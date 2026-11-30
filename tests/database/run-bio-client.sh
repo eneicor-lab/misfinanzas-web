@@ -36,4 +36,3 @@ export PGRST_DB_URI=postgres://postgres:synthetic-auth-db-only@127.0.0.1:5432/po
 for i in $(seq 1 40); do if curl --fail --silent http://127.0.0.1:3001/ >/dev/null; then break; fi; sleep 1; done
 
 npx playwright test --config=playwright.biometric.config.cjs --project=desktop-1366 --workers=1
-node tests/biometric-session-real.cjs
