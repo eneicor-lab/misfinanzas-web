@@ -199,3 +199,5 @@ jobs:
           if target.exists():shutil.rmtree(target)
           PY
 
+
+# FIN01 joins the same real UI check; no generic regression suite.
