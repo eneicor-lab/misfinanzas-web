@@ -17,6 +17,8 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/report-periods-273.test.cjs
+      - run: node tests/account-coverage-273.test.cjs
+      - run: python3 tests/backup-settings-273.test.py
       - run: node tools/check-assets.cjs
   real-auth-finance:
     runs-on: ubuntu-24.04
@@ -196,9 +198,3 @@ jobs:
           if target.exists():shutil.rmtree(target)
           PY
 
-
-# One consolidated settings/dashboard correction; affected QA only.
-
-# Re-run only the affected settings/filter journey after fixing its label.
-
-# Historical defaults/hidden-account requirements join the same UI journey.

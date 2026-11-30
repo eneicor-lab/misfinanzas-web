@@ -63,6 +63,8 @@ if ! pg -d postgres -f /mf-release-private.sql > "$RUNNER_TEMP/private-install.l
  echo 'Private isolated installation failed; sensitive implementation details were not published.'
  exit 1
 fi
+pg -d postgres -f /sql/019_preserve_release_preferences.sql
+pg -d postgres -f /sql/019_preserve_release_preferences.sql
 pg -d postgres -c "GRANT USAGE ON SCHEMA mf_next TO service_role; NOTIFY pgrst, 'reload schema';"
 node tests/private-release-service-i.cjs > "$RUNNER_TEMP/private-service.log" 2>&1 & private_pid=$!
 for i in $(seq 1 20); do if curl --silent http://127.0.0.1:3002/ >/dev/null; then break; fi; sleep 1; done
@@ -73,5 +75,6 @@ DO $$ DECLARE v jsonb;BEGIN
  SELECT payload INTO STRICT v FROM mf_next.module_state WHERE module='catalogs';
  IF jsonb_array_length(v->'categories')<>106 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v->'categories')c WHERE c->>'name'='Arriendo QA') THEN RAISE EXCEPTION 'Catalog was not preserved by definitive transition';END IF;
 END $$;
+DO $ DECLARE p jsonb;BEGIN SELECT payload INTO STRICT p FROM mf_next.module_state WHERE module='preferences';IF p#>>'{backupSettings,frequency}'<>'weekly' OR p#>>'{backupSettings,hour}'<>'3' THEN RAISE EXCEPTION 'Backup settings were not preserved';END IF;END $;
 SELECT 'PASS original restored categories survive definitive transition with their edits and backup';
 SQL

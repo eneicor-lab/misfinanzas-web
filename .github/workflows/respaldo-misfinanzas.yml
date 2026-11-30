@@ -4,9 +4,9 @@ name: Respaldo MisFinanzas
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 7 * * *'
+    - cron: '0 * * * *'
   push:
-    branches: [integration/misfinanzas-2.7-rc2]
+    branches: [integration/misfinanzas-2.7-rc2, integration/misfinanzas-2.7.3]
     paths: ['.github/workflows/respaldo-misfinanzas.yml']
 
 permissions:
@@ -17,8 +17,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  schedule-config:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      eligible: ${{ steps.config.outputs.eligible }}
+      retention_days: ${{ steps.config.outputs.retention_days }}
+      retention_enabled: ${{ steps.config.outputs.retention_enabled }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read configured schedule with existing restricted TLS access
+        id: config
+        env:
+          PGHOST: aws-0-sa-east-1.pooler.supabase.com
+          PGPORT: '5432'
+          PGUSER: mf_backup.yjzgpspxvmimduuemxms
+          PGDATABASE: postgres
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PGSSLMODE: verify-full
+          PGSSLROOTCERT: ${{ github.workspace }}/sql/certs/supabase-root.crt
+          PGCONNECT_TIMEOUT: '15'
+          MF_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: python3 tools/backup_schedule.py
   respaldo:
-    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[backup-candidate-verify]')
+    needs: schedule-config
+    if: needs.schedule-config.outputs.eligible == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
@@ -401,6 +424,8 @@ jobs:
 
           target = file.parent / "recuperado.gpg"
           target.write_bytes(remote)
+          with open(os.environ["GITHUB_ENV"],"a") as env:
+              env.write("BACKUP_REMOTE_ID="+result["id"]+"\nBACKUP_CIPHER_SHA256="+local_hash+"\n")
 
           print("OK: Respaldo almacenado en Google Drive.")
           print("OK: Archivo remoto recuperado.")
@@ -1070,8 +1095,17 @@ jobs:
           echo "ACL originales pendientes de prueba."
           echo "Triggers sin registros requieren QA adicional."
           echo "Estado exacto de secuencia pendiente de prueba."
-          echo "Retencion automatica aun no habilitada."
+          echo "Retencion configurable; deshabilitada por defecto, conserva al menos dos copias recuperadas y utiliza Papelera."
           echo "=========================================="
+
+      - name: Apply configured recoverable retention only after successful restoration
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          MF_RETENTION_ENABLED: ${{ needs.schedule-config.outputs.retention_enabled }}
+          MF_RETENTION_DAYS: ${{ needs.schedule-config.outputs.retention_days }}
+        run: python3 tools/backup_retention.py
 
       - name: Limpiar archivos temporales
         if: always()
@@ -1082,3 +1116,4 @@ jobs:
             rm -f /tmp/source.dump /tmp/recovery.dump || true
 
           rm -rf "$RUNNER_TEMP/mf_backup"
+
