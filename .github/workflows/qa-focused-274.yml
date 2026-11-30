@@ -1,4 +1,4 @@
-name: MisFinanzas 2.7.4 accounts profile and settings
+name: MisFinanzas 2.7.4 Inicio Indicadores and category selectors
 on:
   push:
     branches: [integration/misfinanzas-2.7.4]
