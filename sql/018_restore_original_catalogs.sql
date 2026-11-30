@@ -24,14 +24,20 @@ BEGIN
     WHERE lower(btrim(c->>'name'))=lower(grp.key) AND c->>'parent' IS NULL AND coalesce(c->>'type',kind.key)=kind.key LIMIT 1;
    IF parent_id IS NULL THEN
     parent_id:=md5('misfinanzas:original:'||kind.key||':'||grp.key)::uuid::text;
-    IF EXISTS(SELECT 1 FROM jsonb_array_elements(cats)c WHERE c->>'id'=parent_id) THEN RAISE EXCEPTION 'Identificador ocupado; no se modificó nada';END IF;
-    cats:=cats||jsonb_build_array(jsonb_build_object('id',parent_id,'type',kind.key,'name',grp.key,'parent',NULL,'active',true));added:=added+1;
+    IF EXISTS(SELECT 1 FROM jsonb_array_elements(cats)c WHERE c->>'id'=parent_id) THEN
+     IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(cats)c WHERE c->>'id'=parent_id AND c->>'parent' IS NULL AND c->>'type'=kind.key) THEN RAISE EXCEPTION 'Identificador ocupado por otro grupo; no se modificó nada';END IF;
+    ELSE
+     cats:=cats||jsonb_build_array(jsonb_build_object('id',parent_id,'type',kind.key,'name',grp.key,'parent',NULL,'active',true));added:=added+1;
+    END IF;
    END IF;
    FOR child IN SELECT jsonb_array_elements_text(grp.value) LOOP
     IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(cats)c WHERE lower(btrim(c->>'name'))=lower(child) AND c->>'parent'=parent_id AND coalesce(c->>'type',kind.key)=kind.key) THEN
      item_id:=md5('misfinanzas:original:'||kind.key||':'||grp.key||':'||child)::uuid::text;
-     IF EXISTS(SELECT 1 FROM jsonb_array_elements(cats)c WHERE c->>'id'=item_id) THEN RAISE EXCEPTION 'Identificador ocupado; no se modificó nada';END IF;
-     cats:=cats||jsonb_build_array(jsonb_build_object('id',item_id,'type',kind.key,'name',child,'parent',parent_id,'active',true));added:=added+1;
+     IF EXISTS(SELECT 1 FROM jsonb_array_elements(cats)c WHERE c->>'id'=item_id) THEN
+      IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(cats)c WHERE c->>'id'=item_id AND c->>'parent'=parent_id AND c->>'type'=kind.key) THEN RAISE EXCEPTION 'Identificador ocupado por otra subcategoría; no se modificó nada';END IF;
+     ELSE
+      cats:=cats||jsonb_build_array(jsonb_build_object('id',item_id,'type',kind.key,'name',child,'parent',parent_id,'active',true));added:=added+1;
+     END IF;
     END IF;
    END LOOP;
   END LOOP;

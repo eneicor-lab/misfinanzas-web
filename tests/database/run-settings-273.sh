@@ -44,6 +44,8 @@ DO $$ DECLARE v jsonb;r integer;BEGIN
 END $$;
 SQL
 npx playwright test --config=playwright.integrated.config.cjs --project=desktop-1366 --grep 'settings 273'
+# Reapplying after a user's rename must preserve it and add nothing.
+pg -d postgres -f /sql/018_restore_original_catalogs.sql
 if [[ -z "${MF_PRIVATE_RELEASE_QA:-}" ]]; then
  echo 'BLOCKED: configure the masked MF_PRIVATE_RELEASE_QA repository secret to validate the complete private transition.'
  exit 1
