@@ -22,6 +22,8 @@ jobs:
           cd artifacts
           echo '9a3a09d7c8f33d8efacf5a20e1cc78f898a7ff4760118f3431d38f16e9eb6632  MisFinanzas-2.7.4-signed.apk' | sha256sum -c -
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
