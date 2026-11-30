@@ -1117,3 +1117,5 @@ jobs:
 
           rm -rf "$RUNNER_TEMP/mf_backup"
 
+
+# Validate configuration read-only before replacing the existing main scheduler.
