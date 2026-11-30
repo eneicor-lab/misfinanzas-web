@@ -34,7 +34,7 @@ BEGIN
  END IF;
 END $ops$;
 CREATE OR REPLACE FUNCTION mf_next.operations_contract() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT jsonb_build_object('version',1,'authorized',auth.uid() IS NOT NULL AND EXISTS(SELECT 1 FROM mf_next.app_owner WHERE owner_id=auth.uid()),'loan_agreements',true) $$;
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$ SELECT jsonb_build_object('version',1,'authorized',auth.uid() IS NOT NULL AND EXISTS(SELECT 1 FROM mf_next.app_owner WHERE owner_id=auth.uid()),'loan_agreements',true) $$;
 REVOKE ALL ON FUNCTION mf_next.operations_contract() FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION mf_next.operations_contract() TO authenticated;
 NOTIFY pgrst,'reload schema';
