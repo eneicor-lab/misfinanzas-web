@@ -74,6 +74,8 @@ jobs:
           curl --fail --location --silent --show-error https://github.com/supabase/auth/releases/download/v2.199.0/auth-v2.199.0-amd64.tar.xz -o /tmp/mf-auth/auth.tar.xz
           echo '056ed85d91c2077746fbf639e19ffdd557460c561139dada217f9560606d6852  /tmp/mf-auth/auth.tar.xz' | sha256sum -c -
           tar -xJf /tmp/mf-auth/auth.tar.xz -C /tmp/mf-auth
+          curl --fail --location --silent --show-error https://github.com/PostgREST/postgrest/releases/download/v12.2.3/postgrest-v12.2.3-linux-static-x64.tar.xz -o /tmp/mf-postgrest/postgrest.tar.xz
+          tar -xJf /tmp/mf-postgrest/postgrest.tar.xz -C /tmp/mf-postgrest
           bash tests/database/run-bio-client.sh 2>&1 | tee evidence/integrated-real-ui.log
       - uses: actions/upload-artifact@v4
         if: always()
