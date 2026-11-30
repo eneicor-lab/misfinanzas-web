@@ -1118,4 +1118,28 @@ jobs:
           rm -rf "$RUNNER_TEMP/mf_backup"
 
 
-# Validate configuration read-only before replacing the existing main scheduler.
+      - name: Report verified backup result to the shared application inbox
+        if: always()
+        continue-on-error: true
+        env:
+          PGHOST: aws-0-sa-east-1.pooler.supabase.com
+          PGPORT: '5432'
+          PGUSER: mf_backup.yjzgpspxvmimduuemxms
+          PGDATABASE: postgres
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PGSSLMODE: verify-full
+          PGSSLROOTCERT: ${{ github.workspace }}/sql/certs/supabase-root.crt
+          PGCONNECT_TIMEOUT: '15'
+          MF_RESULT: ${{ job.status }}
+          MF_RUN: ${{ github.run_id }}
+          MF_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          result=failure
+          if [[ "$MF_RESULT" == success ]]; then result=success; fi
+          psql -X -w -v ON_ERROR_STOP=1 -v run="$MF_RUN" -v attempt="$MF_ATTEMPT" -v result="$result" <<'SQL'
+          SELECT mf_next.report_backup_result(:'run'::bigint,:'attempt'::integer,:'result');
+          SQL
+
+# Existing backup schedule, encryption, restore checks and Drive retention remain unchanged.
+

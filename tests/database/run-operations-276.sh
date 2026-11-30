@@ -48,9 +48,31 @@ export OPS_SNAPSHOT="$RUNNER_TEMP/operations-book.json"
 node tests/operations-276.test.cjs
 node tests/notification-state.test.cjs
 node tests/shared-notification-real-276.cjs
+pg -d postgres <<'SQL'
+CREATE ROLE mf_backup NOLOGIN;
+SQL
+pg -d postgres -f /sql/023_backup_notification_result.sql
+pg -d postgres <<'SQL'
+SET SESSION AUTHORIZATION mf_backup;
+SELECT mf_next.report_backup_result(276,1,'failure');
+SELECT mf_next.report_backup_result(276,1,'failure');
+SELECT mf_next.report_backup_result(276,2,'success');
+RESET SESSION AUTHORIZATION;
+DO $$ BEGIN
+IF has_table_privilege('mf_backup','mf_next.module_state','INSERT') OR has_table_privilege('mf_backup','mf_next.module_state','UPDATE') OR has_table_privilege('mf_backup','mf_next.module_state','DELETE') THEN RAISE EXCEPTION 'Reporting must not grant table writes';END IF;
+IF has_function_privilege('authenticated','mf_next.report_backup_result(bigint,integer,text)','EXECUTE') OR has_function_privilege('anon','mf_next.report_backup_result(bigint,integer,text)','EXECUTE') THEN RAISE EXCEPTION 'Reporting capability must remain limited to the existing backup role';END IF;
+IF (SELECT count(*) FROM mf_next.module_state m,LATERAL jsonb_array_elements(m.payload) n WHERE module='notifications' AND n->>'id'='backup:active-failure')<>1 OR NOT EXISTS(SELECT 1 FROM mf_next.module_state m,LATERAL jsonb_array_elements(m.payload) n WHERE module='notifications' AND n->>'id'='backup:active-failure' AND n->'sourceInactive'='true'::jsonb) THEN RAISE EXCEPTION 'Failure consolidation or source recovery differs';END IF;
+END $$;
+SQL
+echo 'PASS backup inbox reporting is idempotent, closes prior failure, and grants no financial/table writes'
+
 
 if [[ "${MF_COMMIT_MESSAGE:-}" == *"[focused-ui]"* ]]; then
  node tests/notification-reconcile-276.test.cjs
  node tests/help-export-276.test.cjs
+ node tests/seed-catalog-fixture-274.cjs
+ docker cp "$RUNNER_TEMP/catalog-fixture.sql" "$MF_QA_CONTAINER:/catalog-fixture.sql"
+ pg -d postgres -f /catalog-fixture.sql
+ if [[ "$MF_COMMIT_MESSAGE" == *"[ui-from-movements]"* ]]; then export MF_UI_FROM=movements;fi
  npx playwright test --config=playwright.operations-276.config.cjs
 fi
