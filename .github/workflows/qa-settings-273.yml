@@ -18,6 +18,7 @@ jobs:
           node-version: '22'
       - run: node tests/report-periods-273.test.cjs
       - run: node tests/account-coverage-273.test.cjs
+      - run: node tests/obligation-parts-273.test.cjs
       - run: python3 tests/backup-settings-273.test.py
       - run: node tools/check-assets.cjs
   real-auth-finance:

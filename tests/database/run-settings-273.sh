@@ -40,10 +40,10 @@ pg -d postgres -f /sql/018_restore_original_catalogs.sql
 pg -d postgres <<'SQL'
 DO $$ DECLARE v jsonb;r integer;BEGIN
  SELECT payload,revision INTO STRICT v,r FROM mf_next.module_state WHERE module='catalogs';
- IF jsonb_array_length(v->'categories')<>106 OR r<>1 OR NOT v?'original_catalog_restore_backup' THEN RAISE EXCEPTION 'Original catalog restoration or idempotency failed';END IF;
+ IF jsonb_array_length(v->'categories')<>112 OR r<>1 OR NOT v?'original_catalog_restore_backup' THEN RAISE EXCEPTION 'Original catalog restoration or idempotency failed';END IF;
 END $$;
 SQL
-npx playwright test --config=playwright.integrated.config.cjs --project=desktop-1366 --grep 'settings 273'
+npx playwright test --config=playwright.integrated.config.cjs --project=desktop-1366 --grep 'settings 273|FIN01 Coomeva'
 # Reapplying after a user's rename must preserve it and add nothing.
 pg -d postgres -f /sql/018_restore_original_catalogs.sql
 if [[ -z "${MF_PRIVATE_RELEASE_QA:-}" ]]; then
@@ -73,7 +73,7 @@ npx playwright test --config=playwright.integrated.config.cjs --project=desktop-
 pg -d postgres <<'SQL'
 DO $$ DECLARE v jsonb;BEGIN
  SELECT payload INTO STRICT v FROM mf_next.module_state WHERE module='catalogs';
- IF jsonb_array_length(v->'categories')<>106 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v->'categories')c WHERE c->>'name'='Arriendo QA') THEN RAISE EXCEPTION 'Catalog was not preserved by definitive transition';END IF;
+ IF jsonb_array_length(v->'categories')<>112 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v->'categories')c WHERE c->>'name'='Arriendo QA') THEN RAISE EXCEPTION 'Catalog was not preserved by definitive transition';END IF;
 END $$;
 DO $ DECLARE p jsonb;BEGIN SELECT payload INTO STRICT p FROM mf_next.module_state WHERE module='preferences';IF p#>>'{backupSettings,frequency}'<>'weekly' OR p#>>'{backupSettings,hour}'<>'3' THEN RAISE EXCEPTION 'Backup settings were not preserved';END IF;END $;
 SELECT 'PASS original restored categories survive definitive transition with their edits and backup';
