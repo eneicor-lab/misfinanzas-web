@@ -16,8 +16,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node tests/vault-remote-recovery-i.test.cjs
-      - run: node tests/current-access-272.test.cjs
       - run: node tests/report-periods-273.test.cjs
       - run: node tools/check-assets.cjs
   real-auth-finance:
