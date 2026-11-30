@@ -1,4 +1,4 @@
-name: SEG-BIO-01 focused cryptography session and native compilation
+name: MisFinanzas 2.7.5 optional biometric client and signed delivery
 on:
   push:
     branches: [integration/misfinanzas-2.7.5]
