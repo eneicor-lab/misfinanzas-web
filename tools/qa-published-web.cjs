@@ -1,7 +1,7 @@
 // Read-only HTTPS verification of the actual delivered source. Never signs in or writes backend data.
 const {chromium}=require('@playwright/test'),fs=require('node:fs'),crypto=require('node:crypto');
 const base='https://eneicor-lab.github.io/misfinanzas-web/',hash=v=>crypto.createHash('sha256').update(v).digest('hex');
-(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true}),result={version:'2.7.4',commit:process.env.GITHUB_SHA,url:base,authenticated:false,backendWrites:0,cases:[],sourceHashes:{}};
+(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true}),result={version:'2.7.5',commit:process.env.GITHUB_SHA,url:base,authenticated:false,backendWrites:0,cases:[],sourceHashes:{}};
 try{const context=await browser.newContext(),request=context.request;let deployed=false;
  for(let i=0;i<45;i++){try{const response=await request.get(base+'web/index.html?commit='+process.env.GITHUB_SHA,{headers:{'Cache-Control':'no-cache'}});if(response.ok()&&hash(await response.body())===hash(fs.readFileSync('web/index.html'))){deployed=true;break;}}catch{}await new Promise(r=>setTimeout(r,3000));}
  if(!deployed)throw Error('La publicación todavía no corresponde al código entregado');

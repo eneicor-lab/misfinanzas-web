@@ -2,7 +2,7 @@
 import subprocess,time,xml.etree.ElementTree as ET
 from pathlib import Path
 def adb(*args):return subprocess.run(['adb',*args],check=True,text=True,capture_output=True).stdout
-apk=Path('artifacts/MisFinanzas-2.7.4-signed.apk')
+apk=Path('artifacts/MisFinanzas-2.7.5-signed.apk')
 assert apk.is_file(),'New signed APK missing'
 adb('install','-r',str(apk))
 adb('shell','am','start','-n','co.misfinanzas.dev/.MainActivity')

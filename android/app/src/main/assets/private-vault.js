@@ -7,9 +7,9 @@ const bytes=s=>{if(typeof s!=='string'||s.length>8*1024*1024)throw Error('Copia 
 export function protectedKey(k){return k!==KEY&&/^(misfinanzas_|mf_|MF_|minorte_|presupuesto_demo_)/.test(k);}
 export function strongPassphrase(s){return typeof s==='string'&&s.length>=12&&s.length<=1024&&/[A-Z]/.test(s)&&/[a-z]/.test(s)&&/[0-9]/.test(s)&&/[^A-Za-z0-9]/.test(s);}
 export class Vault{
- #native;#crypto;#locks;#key=null;#release=null;#meta=null;#epoch=0;#leaseDone=null;
- constructor({storage,crypto=globalThis.crypto,locks=globalThis.navigator?.locks}){
-  this.#native=storage;this.#crypto=crypto;this.#locks=locks;
+ #native;#crypto;#locks;#key=null;#release=null;#meta=null;#epoch=0;#leaseDone=null;#device=false;
+ constructor({storage,crypto=globalThis.crypto,locks=globalThis.navigator?.locks,nativeBiometric=false}){
+  this.#device=nativeBiometric===true;this.#native=storage;this.#crypto=crypto;this.#locks=locks;
   const api={getItem:k=>this.get(String(k)),setItem:(k,v)=>this.set(String(k),String(v)),removeItem:k=>this.remove(String(k)),clear:()=>{throw Error('El borrado requiere una transición privada revisada');},key:i=>this.keys()[i]??null};
   Object.defineProperty(api,'length',{get:()=>this.keys().length,configurable:true});
   this.storage=new Proxy(api,{ownKeys:()=>this.keys(),getOwnPropertyDescriptor:(_,k)=>this.keys().includes(k)?{enumerable:true,configurable:true,value:this.get(k)}:undefined,get:(o,k)=>k in o?o[k]:typeof k==='string'?this.get(k):undefined});
@@ -73,6 +73,8 @@ export class Vault{
   try{current.data.revision++;this.#write(current.data,meta,current.raw);oldKey.fill(0);return {archive};}
   catch(error){this.#key=oldKey;this.#meta=oldMeta;next.fill(0);throw error;}
  }
+ async deviceGrant(owner){if(!this.#device)throw Error('Biometría solo disponible en Android');this.#opened();await this.bindOwner(owner);return {owner,salt:this.#meta.salt,key:b64(this.#key)};}
+ async unlockDevice(grant,owner){if(!this.#device||this.unlocked||grant?.owner!==owner)throw Error('Se requiere sesión verificada del titular');const epoch=++this.#epoch;try{await this.#lease();const meta=JSON.parse(this.#native.getItem(KEY)||'null'),hash=b64(new Uint8Array(await this.#crypto.subtle.digest('SHA-256',encoder.encode(owner))));if(epoch!==this.#epoch||!meta||meta.owner!==hash||meta.salt!==grant.salt)throw Error('Autentícate con tu contraseña vigente');const key=bytes(grant.key);if(key.length!==32)throw Error('Credencial de dispositivo inválida');this.#key=key;this.#meta=meta;this.#decode(meta);return true;}catch(e){this.lock();throw e;}}
  lock(){this.#epoch++;if(this.#key)this.#key.fill(0);this.#key=null;this.#meta=null;if(this.#release)this.#release();this.#release=null;}
  keys(){const {data}=this.#read();const keys=Object.keys(data.values);for(let i=0;i<this.#native.length;i++){const k=this.#native.key(i);if(k!==KEY&&!protectedKey(k))keys.push(k);}return keys;}
  get(k){this.#opened();if(k===KEY)throw Error('La copia cifrada se exporta desde la pantalla de acceso');if(!protectedKey(k))return this.#native.getItem(k);const {data}=this.#read();if(this.#native.getItem(k)!==null)throw Error('Otra versión está escribiendo sin cifrar; cierra esa pestaña y conserva el respaldo');return data.values[k]??null;}
