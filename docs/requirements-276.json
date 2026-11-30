@@ -193,6 +193,78 @@
       "title": "Estado de funcionamiento",
       "status": "PENDIENTE",
       "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-01",
+      "title": "Avisos nativos",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-02",
+      "title": "Permisos oficiales",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-03",
+      "title": "Segundo plano y restricciones",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-04",
+      "title": "Preferencias por tipo",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-05",
+      "title": "Acciones rápidas seguras",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-06",
+      "title": "Navegación autenticada",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-07",
+      "title": "Privacidad de bloqueo",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-08",
+      "title": "Canales horarios prioridades",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-09",
+      "title": "Bandeja interna consistente",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-10",
+      "title": "Reinicio actualización conectividad",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-11",
+      "title": "Identidad idempotencia cancelación",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-12",
+      "title": "Prueba nativa",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
     }
   ],
   "excluded": [
