@@ -1,0 +1,6 @@
+const assert=require('node:assert/strict'),P=require('../web/obligation-parts.js');
+const text='Carro/Seguro | Carro | Seguro | 480000\nCasa/Seguro | Casa | Seguro | 50000\nCuota de asociado | Afiliaciones y asociaciones | Cuota de asociado | 370000';
+const parts=P.parse(text,900000,'coomeva');assert.equal(parts.length,3);assert.equal(parts[0].categoryPath,'Carro / Seguro');assert.throws(()=>P.parse(text,800000,'bad'));
+const paid=P.status(parts,[{allocations:[{obligationPartId:parts[0].id,amount:480000}]}]);assert.equal(paid[0].remaining,0);assert.equal(paid[1].remaining,50000);assert.equal(paid[2].remaining,370000);
+const bill={versions:[{from:'2026-11-01',total:900000,parts},{from:'2026-12-01',total:1000000,parts:[]}]};assert.equal(P.version(bill,'2026-11-30').total,900000);assert.equal(P.version(bill,'2026-12-01').total,1000000);
+const legacy=P.legacy([], [{id:'old',name:'Old',dueDate:'2026-11-30',frequency:'monthly',versions:[{id:'v1',from:'2026-11-01',total:100,parts:[{cat:'c',sub:'s',amount:100}]}]}],[{id:'c',name:'Carro'},{id:'s',name:'Seguro',parent:'c'}]);assert.equal(legacy[0].parts[0].categoryPath,'Carro / Seguro');assert.equal(P.legacy(legacy,[{id:'old',versions:[{}]}],[]).length,1);console.log('PASS FIN-01 exact900000 split, partial component coverage, original effective versions and nonduplicate historical adapter');

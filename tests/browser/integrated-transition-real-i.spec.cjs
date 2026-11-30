@@ -1,4 +1,5 @@
 const {test,expect}=require('@playwright/test');
+test.afterEach(async({page})=>{if(!page.isClosed()){await page.context().route('https://yjzgpspxvmimduuemxms.supabase.co/**',r=>r.abort());await page.unrouteAll({behavior:'wait'});await page.goto('about:blank');}});
 test('real isolated private transition creates verifies cleans and revokes the test identity',async({page})=>{
  test.skip(!process.env.MF_PRIVATE_RELEASE_QA,'Private QA implementation must be supplied through the masked repository secret');test.setTimeout(120000);
  await page.route('https://yjzgpspxvmimduuemxms.supabase.co/**',async route=>{const u=new URL(route.request().url()),auth=u.pathname.startsWith('/auth/v1/'),edge=u.pathname.startsWith('/functions/v1/');const url=(auth?'http://127.0.0.1:9999':edge?'http://127.0.0.1:3002':'http://127.0.0.1:3001')+u.pathname.replace(auth?'/auth/v1':edge?'/functions/v1':'/rest/v1','')+u.search;const response=await route.fetch({url});await route.fulfill({response});});
