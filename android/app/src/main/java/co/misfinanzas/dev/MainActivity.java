@@ -19,7 +19,7 @@ import androidx.webkit.WebViewFeature;
 import java.util.Collections;
 import androidx.webkit.WebViewAssetLoader.AssetsPathHandler;
 
-/** DEV-only offline UI; never point this activity at the production Supabase project. */
+/** Packaged MisFinanzas client with trusted-origin native bridges. */
 public final class MainActivity extends Activity {
     private WebView webView;
     private BiometricAccess biometric;
@@ -75,10 +75,19 @@ public final class MainActivity extends Activity {
                 if(!isMainFrame||!"https".equals(origin.getScheme())||!"appassets.androidplatform.net".equals(origin.getHost()))return;
                 try {
                     org.json.JSONObject data=new org.json.JSONObject(message.getData());
+                    String requestId=data.optString("id");if(requestId.length()>80)return;
+                    org.json.JSONObject response=new org.json.JSONObject().put("id",requestId);
                     if("enable".equals(data.optString("type"))) {
                         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},17);
-                    } else if("replace".equals(data.optString("type")))ReminderReceiver.replace(this,data.getJSONArray("rows").toString());
-                } catch(Exception ignored){/* Reject untrusted or malformed bridge messages. */}
+                    } else if("prepareState".equals(data.optString("type")))response.put("registration",NotificationState.prepare(this,data.getString("owner")));
+                    else if("activateState".equals(data.optString("type")))NotificationState.activate(this,data);
+                    else if("stateStatus".equals(data.optString("type")))response.put("status",NotificationState.status(this));
+                    else if("clearState".equals(data.optString("type")))NotificationState.clear(this);
+                    else if("syncState".equals(data.optString("type")))NotificationState.schedule(this,true);
+                    else if("noticeRoute".equals(data.optString("type"))){String hash=getIntent().getStringExtra("mf_notice");if(hash!=null&&hash.matches("[a-f0-9]{64}")){response.put("notificationHash",hash);response.put("module",getIntent().getStringExtra("mf_module"));getIntent().removeExtra("mf_notice");}}
+                    else if("replace".equals(data.optString("type")))ReminderReceiver.replace(this,data.getJSONArray("rows").toString());
+                    if(!requestId.isEmpty())reply.postMessage(response.toString());
+                } catch(Exception ignored){try{org.json.JSONObject request=new org.json.JSONObject(message.getData());reply.postMessage(new org.json.JSONObject().put("id",request.optString("id")).put("error","No se pudo actualizar el estado de notificaciones del dispositivo").toString());}catch(Exception malformed){}}
             });
         }
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html");
@@ -97,6 +106,8 @@ public final class MainActivity extends Activity {
                 else if (attempt < 25 && webView != null) webView.postDelayed(() -> probePrivateApp(attempt + 1), 500);
                 else Log.i("MisFinanzasQA", "web_ready=false"); });
     }
+    @Override protected void onResume(){super.onResume();NotificationState.schedule(this,true);try{ReminderReceiver.deliver(this);}catch(Exception ignored){}}
+    @Override protected void onNewIntent(android.content.Intent intent){super.onNewIntent(intent);setIntent(intent);if(webView!=null)webView.evaluateJavascript("window.dispatchEvent(new Event('mf:native-notice'))",null);}
     @Override protected void onPause() {
         if (webView != null) webView.evaluateJavascript("if(window.MF_PRIVATE_LOCK)MF_PRIVATE_LOCK()", null);
         super.onPause();
@@ -114,3 +125,4 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 }
+

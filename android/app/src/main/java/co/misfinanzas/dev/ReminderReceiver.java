@@ -4,54 +4,34 @@ import android.Manifest;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import org.json.*;
 import java.util.*;
 
-/** Opaque schedule only: no balances, account names, financial amounts or credentials. */
+/** A cache of the shared notification state; never a second financial engine. */
 public final class ReminderReceiver extends BroadcastReceiver {
-    private static final String STORE="mf_reminders_private",CHANNEL="mf_reminders",ACTION="co.misfinanzas.dev.REMINDER";
-    static void replace(Context context,String value) throws JSONException {
-        JSONArray input=new JSONArray(value),safe=new JSONArray();Set<String> ids=new HashSet<>();long now=System.currentTimeMillis();
-        if(input.length()>500)throw new JSONException("Schedule too large");
-        for(int i=0;i<input.length();i++){
-            JSONObject row=input.getJSONObject(i);String id=row.getString("id");long at=row.getLong("at");
-            if(!id.matches("[a-f0-9]{64}")||!ids.add(id)||at<=now||at>now+180L*86400000L||row.length()!=2)throw new JSONException("Invalid opaque reminder");
-            safe.put(new JSONObject().put("id",id).put("at",at));
-        }
-        context.getSharedPreferences(STORE,Context.MODE_PRIVATE).edit().putString("pending",safe.toString()).commit();
-        schedule(context);
+    private static final String STORE="mf_reminders_private",CHANNEL="mf_reminders",ACTION="co.misfinanzas.dev.REMINDER",NOTICE_ACTION="co.misfinanzas.dev.NOTICE_ACTION";
+    private static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences(STORE,Context.MODE_PRIVATE);}
+    private static int notificationId(String id){return id.hashCode();}
+    static synchronized void clear(Context c){NotificationManager manager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);try{JSONArray rows=new JSONArray(prefs(c).getString("rows","[]"));for(int i=0;i<rows.length();i++){String id=rows.getJSONObject(i).getString("id");manager.cancel(id,0);manager.cancel(id.hashCode());}}catch(Exception ignored){}for(String id:prefs(c).getStringSet("delivered",Collections.emptySet())){manager.cancel(id,0);manager.cancel(id.hashCode());}for(String id:prefs(c).getStringSet("delivered",Collections.emptySet())){manager.cancel(id,0);manager.cancel(id.hashCode());}prefs(c).edit().clear().commit();schedule(c);}
+    /** Backward-compatible synthetic/native schedule import. State-aware production uses shared(). */
+    static synchronized void replace(Context c,String value)throws JSONException{JSONArray rows=new JSONArray(value);if(rows.length()>5000)throw new JSONException("Schedule too large");Set<String> ids=new HashSet<>();for(int i=0;i<rows.length();i++){JSONObject r=rows.getJSONObject(i);if(!r.getString("id").matches("[a-f0-9]{64}")||!ids.add(r.getString("id")))throw new JSONException("Invalid opaque reminder");}shared(c,rows,new JSONObject(),new JSONArray());}
+    static synchronized void shared(Context c,JSONArray remote,JSONObject preferences,JSONArray pending)throws JSONException{
+        if(remote.length()>5000)throw new JSONException("Schedule too large");JSONArray rows=new JSONArray(remote.toString());Set<String> ids=new HashSet<>();for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);if(!row.getString("id").matches("[a-f0-9]{64}")||!ids.add(row.getString("id")))throw new JSONException("Invalid opaque state");}
+        for(int i=0;i<pending.length();i++){JSONObject action=pending.getJSONObject(i);for(int j=0;j<rows.length();j++)if(rows.getJSONObject(j).getString("id").equals(action.optString("notificationHash")))apply(rows.getJSONObject(j),action.optString("action"),action.optString("reminderAt"));}
+        JSONObject options=preferences==null?new JSONObject():preferences;NotificationManager manager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);Set<String> delivered=new HashSet<>(prefs(c).getStringSet("delivered",Collections.emptySet()));
+        JSONArray previous=new JSONArray(prefs(c).getString("rows","[]"));for(int i=0;i<previous.length();i++){String id=previous.getJSONObject(i).getString("id");if(!ids.contains(id)){manager.cancel(id,0);delivered.remove(id);}}
+        for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);String id=row.getString("id");if(!eligible(row,options)||row.optLong("at")>System.currentTimeMillis()){manager.cancel(id,0);delivered.remove(id);}}
+        prefs(c).edit().putString("rows",rows.toString()).putString("options",options.toString()).putStringSet("delivered",delivered).commit();deliver(c);schedule(c);
     }
-    static void schedule(Context c){
-        AlarmManager alarms=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
-        PendingIntent intent=PendingIntent.getBroadcast(c,0,new Intent(c,ReminderReceiver.class).setAction(ACTION),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        alarms.cancel(intent);long next=Long.MAX_VALUE;
-        try{JSONArray rows=new JSONArray(c.getSharedPreferences(STORE,Context.MODE_PRIVATE).getString("pending","[]"));for(int i=0;i<rows.length();i++)next=Math.min(next,rows.getJSONObject(i).getLong("at"));}catch(JSONException ignored){return;}
-        if(next!=Long.MAX_VALUE)alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,Math.max(next,System.currentTimeMillis()+1000),intent);
-    }
-    @Override public void onReceive(Context c,Intent intent){
-        if(Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())){schedule(c);return;}
-        if(!ACTION.equals(intent.getAction()))return;
-        android.content.SharedPreferences prefs=c.getSharedPreferences(STORE,Context.MODE_PRIVATE);
-        try{
-            JSONArray rows=new JSONArray(prefs.getString("pending","[]")),remaining=new JSONArray();
-            Set<String> delivered=new HashSet<>(prefs.getStringSet("delivered",Collections.emptySet()));
-            NotificationManager manager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
-            manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Recordatorios de MisFinanzas",NotificationManager.IMPORTANCE_DEFAULT));
-            for(int i=0;i<rows.length();i++){
-                JSONObject row=rows.getJSONObject(i);long at=row.getLong("at");String id=row.getString("id");
-                if(at>System.currentTimeMillis()){remaining.put(row);continue;}
-                if(delivered.contains(id)||System.currentTimeMillis()-at>86400000L)continue;
-                if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)continue;
-                PendingIntent open=PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-                Notification notification=new Notification.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
-                    .setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(),co.misfinanzas.dev.R.mipmap.ic_launcher))
-                    .setContentTitle("MisFinanzas").setContentText("Tienes un recordatorio pendiente. Abre tu aplicacion para revisarlo.")
-                    .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open).setAutoCancel(true).setTimeoutAfter(30L*86400000L).build();
-                manager.notify(id.hashCode(),notification);delivered.add(id);
-            }
-            if(delivered.size()>1000)delivered=new HashSet<>();
-            prefs.edit().putString("pending",remaining.toString()).putStringSet("delivered",delivered).commit();schedule(c);
-        }catch(JSONException ignored){/* Fail closed on corrupt private schedule. */}
-    }
+    static synchronized void preferences(Context c,JSONObject options,JSONArray pending)throws JSONException{shared(c,new JSONArray(prefs(c).getString("rows","[]")),options,pending);}
+    private static void apply(JSONObject row,String action,String reminderAt)throws JSONException{switch(action){case"read":row.put("read",true);break;case"unread":row.put("read",false).put("dismissed",false);break;case"dismiss":row.put("dismissed",true);break;case"resolve":if(!row.optBoolean("critical"))row.put("resolved",true);break;case"cancel":if(!row.optBoolean("critical"))row.put("cancelled",true);break;case"snooze":row.put("at",java.time.Instant.parse(reminderAt).toEpochMilli()).put("dismissed",false);break;default:throw new JSONException("Invalid notice intent");}}
+    static synchronized void optimistic(Context c,String hash,String action,String reminderAt)throws Exception{JSONArray rows=new JSONArray(prefs(c).getString("rows","[]"));for(int i=0;i<rows.length();i++)if(hash.equals(rows.getJSONObject(i).getString("id")))apply(rows.getJSONObject(i),action,reminderAt);shared(c,rows,new JSONObject(prefs(c).getString("options","{}")),new JSONArray());}
+    private static boolean eligible(JSONObject row,JSONObject options){JSONObject types=options.optJSONObject("types");if(!options.optBoolean("enabled",true)||types!=null&&!types.optBoolean(row.optString("type","other"),true))return false;boolean old=row.optLong("createdAt")>0&&System.currentTimeMillis()-row.optLong("createdAt")>30L*86400000L;return !row.optBoolean("read")&&!row.optBoolean("resolved")&&!row.optBoolean("cancelled")&&!row.optBoolean("dismissed")&&(!old||row.optBoolean("attentionPending")||row.optBoolean("critical"));}
+    private static long quietEnd(JSONObject options,long now){if(!options.optBoolean("quietEnabled"))return now;int from=options.optInt("quietStart",22),to=options.optInt("quietEnd",7);java.time.ZonedDateTime time=java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault());int hour=time.getHour();boolean quiet=from<to?hour>=from&&hour<to:hour>=from||hour<to;if(!quiet)return now;java.time.ZonedDateTime end=time.withHour(to).withMinute(0).withSecond(0).withNano(0);if(!end.isAfter(time))end=end.plusDays(1);return end.toInstant().toEpochMilli();}
+    static synchronized void schedule(Context c){AlarmManager alarms=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);PendingIntent alarm=PendingIntent.getBroadcast(c,0,new Intent(c,ReminderReceiver.class).setAction(ACTION),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);alarms.cancel(alarm);if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;long now=System.currentTimeMillis(),next=Long.MAX_VALUE;try{JSONArray rows=new JSONArray(prefs(c).getString("rows","[]"));JSONObject options=new JSONObject(prefs(c).getString("options","{}"));Set<String> delivered=prefs(c).getStringSet("delivered",Collections.emptySet());for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);if(eligible(row,options)&&!delivered.contains(row.getString("id"))){long at=Math.max(now+60000,row.optLong("at",now));at=Math.max(at,quietEnd(options,at));next=Math.min(next,at);}}}catch(Exception ignored){return;}if(next!=Long.MAX_VALUE)alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,next,alarm);}
+    private static PendingIntent intent(Context c,String id,String action,long minutes){Intent i=new Intent(c,ReminderReceiver.class).setAction(NOTICE_ACTION).setData(Uri.parse("misfinanzas://notice/"+id+"/"+action+"/"+minutes)).putExtra("id",id).putExtra("noticeAction",action).putExtra("minutes",minutes);return PendingIntent.getBroadcast(c,0,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
+    static synchronized void deliver(Context c)throws JSONException{if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;NotificationManager manager=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Recordatorios de MisFinanzas",NotificationManager.IMPORTANCE_DEFAULT));JSONObject options=new JSONObject(prefs(c).getString("options","{}"));long now=System.currentTimeMillis();if(quietEnd(options,now)>now)return;JSONArray rows=new JSONArray(prefs(c).getString("rows","[]"));Set<String> delivered=new HashSet<>(prefs(c).getStringSet("delivered",Collections.emptySet()));for(int i=0;i<rows.length();i++){JSONObject row=rows.getJSONObject(i);String id=row.getString("id");if(!eligible(row,options)||row.optLong("at")>now||delivered.contains(id))continue;Intent route=new Intent(c,MainActivity.class).setData(Uri.parse("misfinanzas://notice/"+id)).putExtra("mf_notice",id).putExtra("mf_module",row.optString("module","notifications")).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);PendingIntent open=PendingIntent.getActivity(c,notificationId(id),route,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);Notification.Builder builder=new Notification.Builder(c,CHANNEL).setSmallIcon(co.misfinanzas.dev.R.drawable.ic_notification).setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(),co.misfinanzas.dev.R.mipmap.ic_launcher)).setContentTitle("MisFinanzas").setContentText("Tienes un aviso pendiente. Abre la aplicación para revisarlo.").setVisibility("hidden".equals(options.optString("privacy"))?Notification.VISIBILITY_SECRET:Notification.VISIBILITY_PRIVATE).setContentIntent(open).setDeleteIntent(intent(c,id,"dismiss",0)).setAutoCancel(false).setTimeoutAfter(30L*86400000L).addAction(new Notification.Action.Builder(null,"Marcar leída",intent(c,id,"read",0)).build()).addAction(new Notification.Action.Builder(null,"Más tarde",intent(c,id,"snooze",60)).build()).addAction(new Notification.Action.Builder(null,"Mañana",intent(c,id,"snooze",1440)).build());manager.notify(id,0,builder.build());delivered.add(id);}prefs(c).edit().putStringSet("delivered",delivered).commit();}
+    @Override public void onReceive(Context c,Intent intent){String action=intent.getAction();if(Intent.ACTION_BOOT_COMPLETED.equals(action)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)){NotificationState.schedule(c,true);schedule(c);return;}if(NOTICE_ACTION.equals(action)){try{String kind=intent.getStringExtra("noticeAction");NotificationState.action(c,intent.getStringExtra("id"),kind,"snooze".equals(kind)?java.time.Instant.now().plusSeconds(Math.max(1,intent.getLongExtra("minutes",60))*60).toString():null);}catch(Exception ignored){NotificationState.failure(c);}return;}if(ACTION.equals(action)){NotificationState.schedule(c,true);try{deliver(c);}catch(Exception ignored){}schedule(c);}}
 }
