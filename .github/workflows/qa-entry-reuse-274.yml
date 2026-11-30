@@ -1,0 +1,45 @@
+name: Verify existing signed 2.7.4 Android entry without rebuilding
+on:
+  push:
+    branches: [integration/misfinanzas-2.7.4]
+    paths: [.github/workflows/qa-entry-reuse-274.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  android-entry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover the already compiled signed artifact
+        run: |
+          mkdir artifacts
+          gh run download 46464546250 --name signed-android-1128eb057f4b0342e9e0d23c42e551ae8b9a48fe --dir artifacts
+          cd artifacts
+          echo '9a3a09d7c8f33d8efacf5a20e1cc78f898a7ff4760118f3431d38f16e9eb6632  MisFinanzas-2.7.4-signed.apk' | sha256sum -c -
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: true
+          script: python tools/qa-entry-reuse-274.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verified-signed-android-274
+          path: artifacts/
+          retention-days: 90

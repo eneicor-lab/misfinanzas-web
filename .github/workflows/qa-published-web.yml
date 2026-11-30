@@ -39,38 +39,38 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(gh api repos/$GITHUB_REPOSITORY/actions/jobs/141921235873 --jq .conclusion)" = success
-          git fetch --no-tags --depth=1 origin 14ceef53d7a39d8dca317df03b4713ad8ae2aeac
-          git diff --exit-code 14ceef53d7a39d8dca317df03b4713ad8ae2aeac HEAD -- web android/app/src/main android/app/build.gradle.kts package.json
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/jobs/142016006194 --jq .conclusion)" = success
+          git fetch --no-tags --depth=1 origin 1128eb057f4b0342e9e0d23c42e551ae8b9a48fe
+          git diff --exit-code 1128eb057f4b0342e9e0d23c42e551ae8b9a48fe HEAD -- web android/app/src/main android/app/build.gradle.kts package.json
           dir="$RUNNER_TEMP/mf-signed-delivery"
           mkdir -p "$dir"
-          gh run download 46439445069 --repo "$GITHUB_REPOSITORY" --name signed-android-14ceef53d7a39d8dca317df03b4713ad8ae2aeac --dir "$dir"
+          gh run download 46466358734 --repo "$GITHUB_REPOSITORY" --name verified-signed-android-274 --dir "$dir"
           cd "$dir"
-          printf '%s\n' 'd7b0e612a68d1ea70810da2e15ce505a15f55fc1374187c4f75d9ed2dd25fd55  MisFinanzas-2.7.3-signed.apk' | sha256sum -c -
-          test "$(tr -d '\r\n' < COMMIT.txt)" = '14ceef53d7a39d8dca317df03b4713ad8ae2aeac'
+          printf '%s\n' '9a3a09d7c8f33d8efacf5a20e1cc78f898a7ff4760118f3431d38f16e9eb6632  MisFinanzas-2.7.4-signed.apk' | sha256sum -c -
+          test "$(tr -d '\r\n' < COMMIT.txt)" = '1128eb057f4b0342e9e0d23c42e551ae8b9a48fe'
           test -s ANDROID_ENTRY_QA.txt
           grep -Fi '08da57bab4097f2ae71f4093a14d220e44c660f456a152ee01f8d224ab73d94b' SIGNATURE.txt
           cat > RELEASE_NOTES.md <<'NOTES'
-          MisFinanzas 2.7.3 — aplicación integrada para aceptación del titular.
+          MisFinanzas 2.7.4 — aplicación integrada para aceptación del titular.
 
           Web: https://eneicor-lab.github.io/misfinanzas-web/
 
-          Cuentas editables, predeterminadas y ocultas; tablero y análisis diferenciados con filtros; perfil, notificaciones y respaldo configurables; FIN-01 por componentes y pagos parciales. Acceso solo con correo y contraseña vigente. La copia cifrada anterior se conserva aislada; se recupera el libro compartido validado antes de reemplazar la copia operativa. Recuperación por correo con callback publicado. APK nueva, código32, con el firmante y el ícono originales. Publicación verificada por HTTPS y comparación de recursos.
+          Recuperación del catálogo ya restaurado, categorías/subcategorías agrupadas y buscables, tablero con la distribución histórica y análisis diferenciado, recursos versionados para evitar caché antigua. FIN-01 y funcionalidades previas preservadas. Acceso solo con correo y contraseña vigente. La copia cifrada anterior se conserva aislada; se recupera el libro compartido validado antes de reemplazar la copia operativa. Recuperación por correo con callback publicado. APK nueva, código33, con el firmante y el ícono originales. Publicación verificada por HTTPS y comparación de recursos.
 
           Recorridos financieros y transición con Auth/PostgreSQL/PostgREST reales aislados; diseño en seis resoluciones. Instalación y acceso central comprobados en emulador Android. No se afirma una prueba física ni una sesión financiera Android contra datos reales.
 
           Lanzar definitiva solo se ejecuta por decisión y confirmación del titular. Publicar e instalar no elimina datos ni usuarios.
 
-          Fuente del APK: 14ceef53d7a39d8dca317df03b4713ad8ae2aeac
-          SHA-256: d7b0e612a68d1ea70810da2e15ce505a15f55fc1374187c4f75d9ed2dd25fd55
+          Fuente del APK: 1128eb057f4b0342e9e0d23c42e551ae8b9a48fe
+          SHA-256: 9a3a09d7c8f33d8efacf5a20e1cc78f898a7ff4760118f3431d38f16e9eb6632
           NOTES
-          if gh release view v2.7.3 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if gh release view v2.7.4 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             mkdir existing
-            gh release download v2.7.3 --repo "$GITHUB_REPOSITORY" --pattern MisFinanzas-2.7.3-signed.apk --dir existing
-            cmp MisFinanzas-2.7.3-signed.apk existing/MisFinanzas-2.7.3-signed.apk
+            gh release download v2.7.4 --repo "$GITHUB_REPOSITORY" --pattern MisFinanzas-2.7.4-signed.apk --dir existing
+            cmp MisFinanzas-2.7.4-signed.apk existing/MisFinanzas-2.7.4-signed.apk
           else
-            gh release create v2.7.3 MisFinanzas-2.7.3-signed.apk SHA256SUMS.txt COMMIT.txt SIGNATURE.txt ANDROID_ENTRY_QA.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MisFinanzas 2.7.3 — Web y Android' --notes-file RELEASE_NOTES.md
+            gh release create v2.7.4 MisFinanzas-2.7.4-signed.apk SHA256SUMS.txt COMMIT.txt SIGNATURE.txt ANDROID_ENTRY_QA.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MisFinanzas 2.7.4 — Web y Android' --notes-file RELEASE_NOTES.md
             mkdir downloaded
-            gh release download v2.7.3 --repo "$GITHUB_REPOSITORY" --pattern MisFinanzas-2.7.3-signed.apk --dir downloaded
-            cmp MisFinanzas-2.7.3-signed.apk downloaded/MisFinanzas-2.7.3-signed.apk
+            gh release download v2.7.4 --repo "$GITHUB_REPOSITORY" --pattern MisFinanzas-2.7.4-signed.apk --dir downloaded
+            cmp MisFinanzas-2.7.4-signed.apk downloaded/MisFinanzas-2.7.4-signed.apk
           fi
