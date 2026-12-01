@@ -1,10 +1,12 @@
 name: Verify published MisFinanzas HTTPS
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       upgrade_run:
         description: Successful emulator upgrade run for the signed candidate
-        required: true
+        required: false
         type: string
 permissions:
   contents: read
@@ -38,10 +40,21 @@ jobs:
       UPGRADE_RUN: ${{ inputs.upgrade_run }}
     steps:
       - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Deliver the newly verified signed APK without rebuilding
         shell: bash
         run: |
           set -euo pipefail
+          if [[ -z "$UPGRADE_RUN" ]]; then
+            for candidate in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/qa-operations-276.yml/runs?branch=integration/misfinanzas-2.7.6&status=success&per_page=25" --jq '.workflow_runs[].id'); do
+              if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate/artifacts" --jq '.artifacts[].name' | grep -Fxq upgrade-proof-276; then
+                UPGRADE_RUN="$candidate"
+                break
+              fi
+            done
+          fi
           [[ "$UPGRADE_RUN" =~ ^[0-9]+$ ]]
           source_sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$UPGRADE_RUN" |
             jq -er --arg repo "$GITHUB_REPOSITORY" '
