@@ -90,3 +90,14 @@ header .build-version::before { content: "v"; }
  .dashboard-home-main > .dashboard-metrics { grid-row: 1; }
  .dashboard-home-grid > .dashboard-home-aside { grid-row: 2; }
 }
+
+/* Approved Android bottom bar and dedicated More navigation. */
+.native-app #navigation .mobile-navigation-button { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.18rem;min-width:0;min-height:55px;border-radius:9px; }
+.native-app #navigation .mobile-navigation-button svg { display:block;width:22px;height:22px;flex:none; }
+.native-app #navigation .mobile-navigation-button span { font-size:.72rem;line-height:1.2; }
+.native-app .mobile-more-list { display:grid;gap:0;background:white;border:1px solid var(--line);border-radius:15px;margin-bottom:1.2rem;overflow:hidden; }
+.native-app .mobile-more-item { display:flex;align-items:center;gap:.85rem;width:100%;background:white;color:#163457;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:56px;padding:.7rem .9rem; }
+.native-app .mobile-more-item:last-child { border-bottom:0; }
+.native-app .mobile-more-item svg { width:22px;height:22px;color:#087f87;flex:none; }
+.native-app .mobile-more-item span:nth-child(2) { flex:1; }
+.native-app .mobile-more-chevron { color:#7790a5;font-size:1.3rem; }
