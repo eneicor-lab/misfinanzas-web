@@ -185,3 +185,12 @@ html:not(.native-app) #navigation button[aria-current=page] svg{color:inherit;}
  html:not(.native-app) #navigation .desktop-more{display:block;flex:0 0 auto;min-width:5.5rem;}
  html:not(.native-app) #navigation .sidebar-settings{display:flex;white-space:nowrap;}
 }
+
+/* Four dashboard totals stay legible in the approved web composition. */
+@media(min-width:1051px){
+ html:not(.native-app) .dashboard-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;}
+ html:not(.native-app) .dashboard-metrics .metric{padding:.72rem;}
+ html:not(.native-app) .dashboard-metrics .metric .value{font-size:clamp(1.05rem,1.25vw,1.55rem);white-space:nowrap;letter-spacing:-.025em;}
+ html:not(.native-app) .dashboard-metrics .metric h2{font-size:.85rem;overflow-wrap:normal;word-break:normal;}
+ html:not(.native-app) .dashboard-metrics .metric small{font-size:.73rem;line-height:1.2;}
+}
