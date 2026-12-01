@@ -56,6 +56,8 @@ Esta matriz complementa requirements-276.json. «Evidencia parcial» indica el c
 
 ## Financiación y préstamos otorgados
 
+[La ejecución aislada 46638825407](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46638825407) verificó un plan de unificación manual después de un abono parcial, con capital remanente de 11.300 COP, compras de origen inactivas y cuentas de efectivo intactas.
+
 [La ejecución aislada 46638426372](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46638426372) pasó la apertura de compra con amortización manual y el abono parcial de capital sin cambiar el número de cuotas completas. El chequeo de capacidades de préstamo admite los contratos 022 y 024.
 
 El recorrido con Auth/PostgREST aislados [46637372381](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46637372381) aplicó dos veces SQL 024 y guardó un libro con abono parcial a tarjeta. Conservó el rechazo de acceso anónimo y el contrato 022 previo. La migración 024 no modifica tablas, usuarios ni RLS. Su versión de contrato mantiene el registro de capital real deshabilitado en clientes que aún usan el contrato 022 solamente.

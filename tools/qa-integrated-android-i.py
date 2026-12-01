@@ -1,11 +1,24 @@
 """Signed APK installation/start and real Android WebView entry; no credentials or real financial data."""
 import subprocess,time,xml.etree.ElementTree as ET
+import hashlib,os
 from pathlib import Path
 def adb(*args):return subprocess.run(['adb',*args],check=True,text=True,capture_output=True).stdout
 apk=Path('artifacts/MisFinanzas-2.7.6-signed.apk')
 assert apk.is_file(),'New signed APK missing'
+package='co.misfinanzas.dev'
+previous=Path(os.environ.get('RUNNER_TEMP','/tmp'))/'MisFinanzas-2.7.5-signed.apk'
+subprocess.run(['curl','--fail','--location','--silent','--show-error','--retry','2','--output',str(previous),
+    'https://github.com/eneicor-lab/misfinanzas-web/releases/download/v2.7.5/MisFinanzas-2.7.5-signed.apk'],check=True)
+assert hashlib.sha256(previous.read_bytes()).hexdigest()=='6c7eff122b06622c6138c167f3d5ef9dabed456d32c0fd53250769dc88791f4f'
+def identity():
+    output=adb('shell','dumpsys','package',package)
+    return tuple(line.strip() for line in output.splitlines() if line.strip().startswith(('dataDir=','firstInstallTime=')))
+adb('install',str(previous))
+before=identity()
+assert before,'Baseline package identity missing'
 adb('install','-r',str(apk))
-adb('shell','am','start','-n','co.misfinanzas.dev/.MainActivity')
+assert identity()==before,'Installing the candidate changed the package installation identity'
+adb('shell','am','start','-n',package+'/.MainActivity')
 for _ in range(45):
     try:
         adb('shell','uiautomator','dump','/sdcard/mf-integrated-entry.xml')
@@ -18,6 +31,6 @@ for _ in range(45):
 else:raise RuntimeError('Signed Android application did not display the central email/password access')
 assert len([n for n in nodes if n.get('class')=='android.widget.EditText'])==2,'Access must request only email and current password'
 assert adb('shell','pidof','co.misfinanzas.dev').strip(),'Android application is not running'
-Path('artifacts/ANDROID_ENTRY_QA.txt').write_text('PASS new signed APK installed and started in Android emulator; real WebView displays central email/password login. Changed financial journeys ran in an isolated real browser using identical web assets. No physical-device or authenticated Android financial test is claimed.\n')
+Path('artifacts/ANDROID_ENTRY_QA.txt').write_text('PASS published APK 2.7.5 updated in place to the signed candidate in the Android emulator; package data directory and installation identity retained; real WebView displays central email/password login. Changed financial journeys ran in an isolated real browser using identical web assets. No physical-device or authenticated Android financial test is claimed.\n')
 print('PASS signed APK installation, running process and central access in Android emulator')
 

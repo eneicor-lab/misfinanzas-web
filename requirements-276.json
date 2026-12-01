@@ -5,14 +5,20 @@
     {
       "id": "AYU-01",
       "title": "Centro de ayuda",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Apertura del Centro de ayuda"
+      ]
     },
     {
       "id": "AYU-02",
       "title": "Búsqueda local",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Búsqueda local de Coomeva"
+      ]
     },
     {
       "id": "AYU-03",
@@ -47,8 +53,11 @@
     {
       "id": "AYU-08",
       "title": "Manual consultable/descargable",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Descarga y lectura del manual HTML"
+      ]
     },
     {
       "id": "AYU-09",
@@ -65,8 +74,11 @@
     {
       "id": "AYU-11",
       "title": "Ayuda offline",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Ayuda web recargada sin conexión. Android físico pendiente de evidencia"
+      ]
     },
     {
       "id": "AYU-12",
@@ -143,14 +155,20 @@
     {
       "id": "GFI-02",
       "title": "Calendario",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Calendario en tres resoluciones. Variantes del calendario por verificar"
+      ]
     },
     {
       "id": "GFI-03",
       "title": "Flujo proyectado",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Proyección y programación financiera en recorrido aislado"
+      ]
     },
     {
       "id": "GFI-04",
@@ -161,44 +179,65 @@
     {
       "id": "GFI-05",
       "title": "Cierre mensual",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Cierre mensual y revisión 1"
+      ]
     },
     {
       "id": "OPE-01",
       "title": "Búsqueda global",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Búsqueda y consulta del movimiento"
+      ]
     },
     {
       "id": "OPE-02",
       "title": "Plantillas",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Creación de plantilla desde movimiento"
+      ]
     },
     {
       "id": "OPE-03",
       "title": "Duplicar movimientos",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Duplicación revisada de movimiento"
+      ]
     },
     {
       "id": "OPE-04",
       "title": "Excel y CSV",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Descarga Excel y comprobaciones OOXML/CSV del dominio"
+      ]
     },
     {
       "id": "OPE-05",
       "title": "Estado de funcionamiento",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Estado sin evidencia muestra Sin verificar, sin enlaces a consolas"
+      ]
     },
     {
       "id": "NOT-01",
       "title": "Avisos nativos",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: Aviso nativo real en emulador API 35"
+      ]
     },
     {
       "id": "NOT-02",
@@ -221,8 +260,11 @@
     {
       "id": "NOT-05",
       "title": "Acciones rápidas seguras",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: Lectura y cola cifrada. Casos de las demás acciones requieren evidencia adicional"
+      ]
     },
     {
       "id": "NOT-06",
@@ -233,8 +275,11 @@
     {
       "id": "NOT-07",
       "title": "Privacidad de bloqueo",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: Contenido genérico y visibilidad privada en emulador"
+      ]
     },
     {
       "id": "NOT-08",
@@ -245,25 +290,32 @@
     {
       "id": "NOT-09",
       "title": "Bandeja interna consistente",
-      "status": "PENDIENTE",
+      "status": "EVIDENCIA_PARCIAL",
       "productVersion": "2.7.6",
       "evidence": [
         "Actions46500291029: real Auth/PostgREST bidirectional state and revoked capability PASS",
         "Actions46501268744: native Java compilation PASS; native delivery/retirement awaiting final emulator run",
-        "tests/notification-reconcile-276.test.cjs: offline CAS/exact retention PASS"
+        "tests/notification-reconcile-276.test.cjs: offline CAS/exact retention PASS",
+        "Actions 46551263081: Ambos sentidos en servicios aislados. Teléfono físico pendiente"
       ]
     },
     {
       "id": "NOT-10",
       "title": "Reinicio actualización conectividad",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: Reinicio y reinstalación de la misma APK. Actualización desde 2.7.5 pendiente"
+      ]
     },
     {
       "id": "NOT-11",
       "title": "Identidad idempotencia cancelación",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: Idempotencia, retirada y permiso en emulador"
+      ]
     },
     {
       "id": "NOT-12",
