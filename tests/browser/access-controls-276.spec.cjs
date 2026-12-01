@@ -10,13 +10,13 @@ test('password visibility and logout from the lock screen on both platforms',asy
   let enabled=sessionStorage.getItem('fixture:bio')==='true';
   window.MF_BIO={postMessage(raw){
    const request=JSON.parse(raw);
-   if(request.action==='enroll')enabled=true;
-   if(request.action==='clear')enabled=false;
+   if(request.action==='enroll'||request.action==='seal'){enabled=true;sessionStorage.setItem('fixture:grant',JSON.stringify(request.grant));}
+   if(request.action==='clear'){enabled=false;sessionStorage.removeItem('fixture:grant');}
    sessionStorage.setItem('fixture:bio',String(enabled));
    const response={id:request.id,available:true,enabled};
    if(request.action==='open'){
     sessionStorage.setItem('fixture:opens',String(Number(sessionStorage.getItem('fixture:opens')||0)+1));
-    response.error='Usa tu contraseña';
+    if(sessionStorage.getItem('fixture:opens')==='1')response.error='Usa tu contraseña';else response.grant=JSON.parse(sessionStorage.getItem('fixture:grant'));
    }
    queueMicrotask(()=>window.MF_BIO.onmessage({data:JSON.stringify(response)}));
   }};
@@ -32,6 +32,7 @@ test('password visibility and logout from the lock screen on both platforms',asy
   else if(u.pathname==='/auth/v1/logout')body={};else throw Error('Unexpected service request '+u.pathname);
   return route.fulfill({status:200,json:body});
  });
+ await page.clock.install();
  await page.goto('/');
  const password=page.locator('#password');
  const unlock=page.locator('#unlockKey');
@@ -50,6 +51,9 @@ test('password visibility and logout from the lock screen on both platforms',asy
   await expect(page.locator('#application')).toBeVisible();
  };
  await signIn();
+ await expect(page.locator('.dashboard-metrics h2')).toHaveText(['Patrimonio neto','Cuentas','Obligaciones','Disponible']);
+ await expect(page.locator('.metric.hero')).toContainText(/120[.\s]000/);
+ await expect(page.getByRole('heading',{name:'Ingresos vs. Gastos'})).toBeVisible();
  if(android){
   const nav=page.getByRole('navigation',{name:'Navegación principal'});
   await expect(nav.getByRole('button',{name:'Cuentas',exact:true})).toBeHidden();
@@ -64,15 +68,20 @@ test('password visibility and logout from the lock screen on both platforms',asy
   await page.reload();
   await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('fixture:opens'))).toBe('1');
   await expect(page.locator('#bioAccess')).toBeVisible();
-  await signIn();
+  await page.reload();
+  await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('fixture:opens'))).toBe('2');
+  await expect(page.locator('#application')).toBeVisible();
  }
- await page.locator('#userIdentity').click();
- await page.locator('#lockApp').click();
+ await page.clock.fastForward(16*60*1000);
  const dialog=page.locator('#lockDialog');
  await expect(dialog).toBeVisible();
  await unlock.fill('Synthetic+Access!123');
  await dialog.getByRole('button',{name:'Mostrar contraseña'}).click();
  await expect(unlock).toHaveAttribute('type','text');
+ await dialog.getByRole('button',{name:'Desbloquear',exact:true}).click();
+ await expect(page.locator('#application')).toBeVisible();
+ await page.locator('#userIdentity').click();
+ await page.locator('#lockApp').click();
  await dialog.getByRole('button',{name:'Salir',exact:true}).click();
  await expect(dialog).not.toBeVisible();
  await expect(page.locator('#application')).toBeHidden();

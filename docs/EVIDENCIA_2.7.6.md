@@ -4,10 +4,10 @@ Esta matriz complementa requirements-276.json. «Evidencia parcial» indica el c
 
 | Requisito | Grupo | Verificación observada |
 | --- | --- | --- |
-| UX-BASE-01 | Línea base visual | Manifiesto SHA-256 del paquete aprobado sin discrepancias. Primera revisión de estructura de Inicio y navegación Android. Pendiente fidelidad integral pantalla por pantalla. |
+| UX-BASE-01 | Línea base visual | Manifiesto SHA-256 del paquete aprobado sin discrepancias. Inicio: cuatro tarjetas del diseño, comparación del período, accesos rápidos y recuentos con saldos del libro. Pendiente fidelidad integral pantalla por pantalla. |
 | UX-SEG-01 | Visibilidad de contraseña | Chromium con datos sintéticos: alternancia en acceso y bloqueo, conservación del valor y retorno a máscara sin conservar contraseña al salir. |
-| SEG-BLO-01 | Bloqueo | Chromium con datos sintéticos: salida desde bloqueo manual, vuelta al acceso y ocultamiento de la aplicación en web y con puente Android controlado. Pendiente verificación del bloqueo por inactividad y de la APK final. |
-| SEG-BIO-01 | Acceso habitual Android | Chromium con puente controlado: solicitud automática al reabrir después de activar la huella, cancelación con contraseña disponible y persistencia de la opción de huella. Pendiente prueba de la APK final en emulador y del sensor físico. |
+| SEG-BLO-01 | Bloqueo | Chromium con datos sintéticos: salida desde bloqueo manual, vuelta al acceso y ocultamiento de la aplicación en web y con puente Android controlado. Desbloqueo por contraseña y bloqueo por inactividad aprobados con reloj controlado en dos proyectos Chromium. Pendiente prueba de la APK final. |
+| SEG-BIO-01 | Acceso habitual Android | Chromium con puente controlado: solicitud automática al reabrir después de activar la huella, cancelación con contraseña disponible y reapertura autenticada con sesión de prueba vigente. Pendiente prueba de la APK final en emulador y del sensor físico. |
 | ENT-01 | Entrega simultánea | Web pública HTTP 200 en 2.7.5. La revisión visual de 2.7.6 aún carece de pareja web y APK publicada. |
 | AYU-01 | Ayuda y manual | Centro de ayuda integrado en navegador |
 | AYU-02 | Ayuda y manual | Búsqueda de Coomeva en el Centro de ayuda |
