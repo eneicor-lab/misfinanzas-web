@@ -59,6 +59,15 @@ test('password visibility and logout from the lock screen on both platforms',asy
  await expect(page.getByRole('heading',{name:'Ingresos vs. Gastos'})).toBeVisible();
  require('fs').mkdirSync('evidence',{recursive:true});
  await page.screenshot({path:android?'evidence/android-home-276.png':'evidence/web-home-276.png',fullPage:true});
+ if(!android){
+  const shortcuts=page.locator('#headerQuickActions');
+  await expect(shortcuts.getByRole('button',{name:'Notificaciones'})).toBeVisible();
+  await shortcuts.getByRole('button',{name:'Ayuda'}).click();
+  await expect(page.locator('#pageTitle')).toHaveText('Centro de ayuda');
+  await shortcuts.getByRole('button',{name:'Configuración'}).click();
+  await expect(page.locator('#pageTitle')).toHaveText('Preferencias');
+  await page.locator('#navigation').getByRole('button',{name:'Inicio',exact:true}).click();
+ }
  if(android){
   const nav=page.getByRole('navigation',{name:'Navegación principal'});
   await expect(nav.getByRole('button',{name:'Cuentas',exact:true})).toBeHidden();
