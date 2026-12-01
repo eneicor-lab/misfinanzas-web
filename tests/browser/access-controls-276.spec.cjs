@@ -1,7 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const {fresh}=require('../make-book-fixture.cjs');
 test('password visibility and logout from the lock screen on both platforms',async({page})=>{
- const android=/^(android|mobile-)/.test(test.info().project.name);
+ const android=/^(android|mobile)/.test(test.info().project.name);
  if(android)await page.addInitScript(()=>{
   window.MF_NATIVE={postMessage(raw){
    const {id}=JSON.parse(raw);
@@ -57,9 +57,16 @@ test('password visibility and logout from the lock screen on both platforms',asy
  if(android){
   const nav=page.getByRole('navigation',{name:'Navegación principal'});
   await expect(nav.getByRole('button',{name:'Cuentas',exact:true})).toBeHidden();
-  await nav.getByText('Más',{exact:true}).click();
-  await nav.getByRole('button',{name:'Cuentas',exact:true}).click();
+  await nav.getByRole('button',{name:'Más',exact:true}).click();
+  await expect(page.locator('#pageTitle')).toHaveText('Más');
+  await page.locator('#content').getByRole('button',{name:'Cuentas',exact:true}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Cuentas');
+  await nav.getByRole('button',{name:'Más',exact:true}).click();
+  await page.locator('#content').getByRole('button',{name:'Beneficiarios',exact:true}).click();
+  await expect(page.locator('#pageTitle')).toHaveText('Beneficiarios');
+  await nav.getByRole('button',{name:'Más',exact:true}).click();
+  await page.locator('#content').getByRole('button',{name:'Categorías',exact:true}).click();
+  await expect(page.locator('#pageTitle')).toHaveText('Categorías');
   await nav.getByRole('button',{name:'Inicio',exact:true}).click();
   await page.locator('#userIdentity').click();
   await page.getByRole('button',{name:'Seguridad y acceso',exact:true}).click();
