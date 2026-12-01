@@ -54,6 +54,15 @@ test('Acceptance: internal hide dialog, beneficiary classification, TC in expens
  await page.locator('#field-terms').fill('2');
  await page.locator('#saveRecord').click();
  await expect(page.locator('#editDialog')).toBeHidden();
+ const ledger=await page.evaluate(()=>{
+  const state=MF_APP_STORE.read().state;
+  return {
+   cardPurchases:state.debt.entries.filter(e=>e.kind==='card_purchase'&&e.name==='Compra TC sintética').length,
+   bankDebits:state.bank.events.filter(e=>e.concept==='Compra TC sintética').length,
+   cardBalance:state.debt.cards.find(c=>c.name==='TC sintética')?.purchases.reduce((sum,p)=>sum+p.amount,0)
+  };
+ });
+ expect(ledger).toEqual({cardPurchases:1,bankDebits:0,cardBalance:10000});
  await navigate('Tarjetas y préstamos','Tarjetas y préstamos');
  await expect(page.locator('#content')).toContainText('Compra TC sintética');
  await expect(page.locator('#content')).toContainText('10.000');
