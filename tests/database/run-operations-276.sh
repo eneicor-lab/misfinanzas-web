@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${MF_QA_CONTAINER:?isolated container required}"
+mkdir -p evidence /tmp/mf-auth /tmp/mf-postgrest
+pg() { docker exec -i "$MF_QA_CONTAINER" psql -X -q -v ON_ERROR_STOP=1 -U postgres "$@"; }
+pg -d postgres <<'SQL'
+CREATE SCHEMA auth;
+ALTER ROLE postgres SET search_path=auth,public;
+SQL
+auth_bin=$(find /tmp/mf-auth -type f -name auth -print -quit)
+test -n "$auth_bin"
+chmod +x "$auth_bin"
+"$auth_bin" > /tmp/mf-ui-auth.log 2>&1 &
+auth_pid=$!
+trap 'kill "${auth_pid:-}" "${rest_pid:-}" "${private_pid:-}" 2>/dev/null || true' EXIT
+node tests/seed-ui-auth.cjs
+pg -d postgres <<'SQL'
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid $$;
+GRANT USAGE ON SCHEMA auth TO authenticated,anon;
+GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated,anon;
+SQL
+docker cp sql "$MF_QA_CONTAINER:/sql"
+for f in 001_ledger_isolated.sql 004_module_state.sql 006_book_state.sql 006b_book_replay.sql 009b_bind_sole_verified_owner_sql_editor.sql 008_enable_book_sync_after_qa.sql; do
+ pg -d postgres -f "/sql/$f"
+done
+# This test covers real Auth and financial persistence, not the private transition.
+pg -d postgres <<'SQL'
+CREATE FUNCTION mf_next.release_status() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT jsonb_build_object('phase','unavailable','test_mode',false,'can_launch',false) $$;
+REVOKE ALL ON FUNCTION mf_next.release_status() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION mf_next.release_status() TO authenticated;
+SQL
+export PGRST_DB_URI=postgres://postgres:synthetic-auth-db-only@127.0.0.1:5432/postgres PGRST_DB_SCHEMAS=mf_next PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET="$GOTRUE_JWT_SECRET" PGRST_SERVER_PORT=3001 PGRST_SERVER_HOST=127.0.0.1
+/tmp/mf-postgrest/postgrest > /tmp/mf-ui-postgrest.log 2>&1 & rest_pid=$!
+for i in $(seq 1 40); do if curl --fail --silent http://127.0.0.1:3001/ >/dev/null; then break; fi; sleep 1; done
+
+
+pg -d postgres <<'SQL'
+CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claims',true),'')::jsonb $$;
+GRANT EXECUTE ON FUNCTION auth.jwt() TO anon,authenticated;
+SQL
+pg -d postgres -f /sql/020_operations_contract.sql
+pg -d postgres -f /sql/020_operations_contract.sql
+pg -d postgres -f /sql/021_notification_state_sync.sql
+pg -d postgres -f /sql/021_notification_state_sync.sql
+pg -d postgres -f /sql/024_card_actual_principal.sql
+pg -d postgres -f /sql/024_card_actual_principal.sql
+export OPS_SNAPSHOT="$RUNNER_TEMP/operations-book.json"
+node tests/operations-276.test.cjs
+node tests/receivable-versions-276.test.cjs
+node tests/export-fin01-276.test.cjs
+node tests/notification-state.test.cjs
+node tests/shared-notification-real-276.cjs
+pg -d postgres <<'SQL'
+CREATE ROLE mf_backup NOLOGIN;
+SQL
+pg -d postgres -f /sql/023_backup_notification_result.sql
+pg -d postgres <<'SQL'
+SET SESSION AUTHORIZATION mf_backup;
+SELECT mf_next.report_backup_result(276,1,'failure');
+SELECT mf_next.report_backup_result(276,1,'failure');
+SELECT mf_next.report_backup_result(276,2,'success');
+RESET SESSION AUTHORIZATION;
+DO $$ BEGIN
+IF has_table_privilege('mf_backup','mf_next.module_state','INSERT') OR has_table_privilege('mf_backup','mf_next.module_state','UPDATE') OR has_table_privilege('mf_backup','mf_next.module_state','DELETE') THEN RAISE EXCEPTION 'Reporting must not grant table writes';END IF;
+IF has_function_privilege('authenticated','mf_next.report_backup_result(bigint,integer,text)','EXECUTE') OR has_function_privilege('anon','mf_next.report_backup_result(bigint,integer,text)','EXECUTE') THEN RAISE EXCEPTION 'Reporting capability must remain limited to the existing backup role';END IF;
+IF (SELECT count(*) FROM mf_next.module_state m,LATERAL jsonb_array_elements(m.payload) n WHERE module='notifications' AND n->>'id'='backup:active-failure')<>1 OR NOT EXISTS(SELECT 1 FROM mf_next.module_state m,LATERAL jsonb_array_elements(m.payload) n WHERE module='notifications' AND n->>'id'='backup:active-failure' AND n->'sourceInactive'='true'::jsonb) THEN RAISE EXCEPTION 'Failure consolidation or source recovery differs';END IF;
+END $$;
+SQL
+echo 'PASS backup inbox reporting is idempotent, closes prior failure, and grants no financial/table writes'
+
+
+if [[ "${MF_COMMIT_MESSAGE:-}" == *"[focused-ui]"* ]]; then
+ node tests/notification-reconcile-276.test.cjs
+ node tests/help-export-276.test.cjs
+ node tests/seed-catalog-fixture-274.cjs
+ docker cp "$RUNNER_TEMP/catalog-fixture.sql" "$MF_QA_CONTAINER:/catalog-fixture.sql"
+ pg -d postgres -f /catalog-fixture.sql
+ if [[ "$MF_COMMIT_MESSAGE" == *"[ui-from-movements]"* ]]; then export MF_UI_FROM=movements;fi
+ npx playwright test --config=playwright.operations-276.config.cjs
+ npx playwright test --config=playwright.config.cjs --project=desktop --project=mobile tests/browser/access-controls-276.spec.cjs
+fi
+
+if [[ "${MF_NATIVE_PROOF:-}" == 1 ]]; then
+ touch "$RUNNER_TEMP/native-backend-ready"
+ for i in $(seq 1 900); do test -f "$RUNNER_TEMP/native-backend-stop" && break;sleep 1;done
+fi

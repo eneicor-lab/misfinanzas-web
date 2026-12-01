@@ -8,3 +8,189 @@ main.workspace{max-width:none;margin:0}.report-field label{margin:0 0 .35rem}.da
 
 /* Historical dashboard layout, fed only from the shared ledger. */
 .dashboard-intro{font-weight:600;color:#087f87}.dashboard-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.dashboard-metrics h2{font-size:1rem;margin:.6rem 0}.metric.hero{background:#112d4b;color:white}.metric-icon{display:block;font-size:1.5rem;color:#0b9aa0}.hero .metric-icon{color:#72d0d1}.dashboard-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin:1rem 0}.dashboard-tiles h2{font-size:1.1rem}.dashboard-item{display:flex;justify-content:space-between;gap:.8rem;padding:.7rem 0;border-bottom:1px solid var(--line)}.dashboard-item small{display:block;margin-top:.3rem;color:#516a7f}.product-link{display:block;width:100%;text-align:left;background:transparent;color:#18334c;border-bottom:1px solid var(--line);border-radius:0}.distribution{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}.dashboard-donut{width:130px;height:130px;border-radius:50%;padding:23px;flex:none}.dashboard-donut>div{width:100%;height:100%;background:white;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.7rem}.distribution-legend{flex:1;min-width:100px}.distribution-legend p{display:flex;gap:.4rem;align-items:center;font-size:.8rem;margin:.5rem 0}.distribution-legend i{width:9px;height:9px;border-radius:50%;flex:none}.distribution-legend span{flex:1}.analysis-intro{background:#e3eef8;padding:1rem;border-left:4px solid #245c9d;font-weight:600}[data-screen=analysis]>.cards{grid-template-columns:repeat(3,minmax(0,1fr))}[data-screen=analysis]>.card{margin:1rem 0}.catalog-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:1rem}.catalog-group h2{font-size:1.1rem}.catalog-group td,.catalog-group th{font-size:.8rem;padding:.4rem}.catalog-group .actions{gap:.25rem}.catalog-group button{padding:.35rem .5rem;font-size:.8rem}.build-version{font-size:.7rem;font-weight:400;opacity:.8;margin-left:.5rem}@media(max-width:1250px){.dashboard-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.catalog-groups{grid-template-columns:1fr}}@media(max-width:760px){.dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-tiles{grid-template-columns:1fr}[data-screen=analysis]>.cards{grid-template-columns:1fr}.dashboard-metrics .value{font-size:1.15rem}.dashboard-metrics .card{padding:.75rem}.catalog-group{padding:.6rem}}
+
+
+.help-topic{margin:.6rem 0;padding:.75rem;background:white;border:1px solid var(--line);border-radius:8px}.help-topic summary{font-weight:600;cursor:pointer}.help-topic li{margin:.5rem 0}.context-help{max-width:min(680px,95vw);max-height:85vh;overflow:auto}.field-help{padding:.1rem .4rem;margin-left:.5rem;border-radius:50%;min-width:24px}.guided-controls{padding:.8rem;background:#e5f3f2;border-radius:8px;margin:1rem 0}.guide-summary dl{display:grid;grid-template-columns:minmax(90px,1fr) 2fr;gap:.5rem;overflow-wrap:anywhere}.guide-summary dd{margin:0}.module-help{float:right;font-size:.8rem}details.card{margin:.75rem 0}@media(max-width:600px){.guide-summary dl{grid-template-columns:1fr}.module-help{float:none}.help-topic{padding:.5rem}}
+
+.password-entry { position: relative; display: block; }
+.password-entry input { padding-right: 3rem; }
+.password-visibility { position: absolute; top: 50%; right: .2rem; transform: translateY(-50%); display: grid; place-items: center; width: 44px; padding: 0; color: var(--brand); background: transparent; }
+.password-visibility svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.password-visibility[aria-pressed="false"] .password-slash { display: none; }
+
+#application > header { background: linear-gradient(165deg, #076889, #00335c 70%, #042344); }
+.brand-caption { border-left: 1px solid #ffffff52; padding-left: .9rem; font-size: .9rem; }
+header .build-version { display: inline-block; margin-inline: .65rem; padding: .18rem .45rem; border-radius: 999px; background: #087b98; color: white; vertical-align: middle; }
+#navigation { background: linear-gradient(160deg, #063b62, #082546); }
+#navigation button { color: #fff; }
+#navigation button[aria-current="page"] { background: linear-gradient(115deg, #03adad, #007fa5); color: #fff; }
+.workspace #pageTitle { margin: 0 0 .3rem; color: #0a2547; }
+.workspace #toast:empty { display: none; }
+.workspace .dashboard-intro { margin: .2rem 0 .8rem; color: #34516b; }
+.dashboard-metrics .metric { background: #edf7fe; }
+.dashboard-metrics .metric.hero { background: #e2f5fa; color: #0a2547; }
+.dashboard-metrics .metric.hero .metric-icon { color: #007d79; }
+.dashboard-metrics .metric:nth-child(3) { background: #f5effa; }
+.dashboard-metrics .metric:nth-child(4) { background: #eaf7f0; }
+.app-footer { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; background: #edf3f9; border-top: 1px solid var(--line); }
+.native-app { --brand: #075db5; }
+.native-app .access { margin-top: 12dvh; }
+.native-app .brand-caption { display: none; }
+.native-app #application { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+.native-app .layout { display: block; }
+.native-app #navigation { display: flex; justify-content: space-around; align-items: stretch; gap: 0; position: fixed; inset: auto 0 0; z-index: 11; padding: .3rem .25rem calc(.3rem + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); background: white; overflow: visible; }
+.native-app #navigation :is(button, summary) { margin: 0; padding: .5rem .35rem; color: #243e61; font-size: .8rem; text-align: center; }
+.native-app #navigation button[aria-current="page"] { color: #075db5; background: #edf5ff; }
+.native-app #navigation > button, .native-more { flex: 1 1 0; width: auto; }
+.native-more summary { list-style: none; }
+.native-more-links { position: absolute; bottom: 100%; inset-inline: .5rem; max-height: 55dvh; overflow: auto; background: white; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 -7px 20px #102c4b26; }
+.native-app .native-more-links button { display: block; width: 100%; text-align: left; padding: .7rem 1rem; }
+@media (max-width: 900px) {
+ .brand-caption { display: none; }
+}
+header .build-version::before { content: "v"; }
+.dashboard-filters > summary { width: fit-content; padding: .25rem 0; color: #245683; font-size: .9rem; }
+
+.dashboard-home-grid { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(15rem, 1fr); gap: .75rem; }
+.dashboard-home-main, .dashboard-home-aside { display: grid; gap: .75rem; min-width: 0; align-content: start; }
+.dashboard-home-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.dashboard-home-grid .card h2 { margin: 0 0 .7rem; font-size: 1.05rem; color: #0a2547; }
+.dashboard-home-grid .card { box-shadow: 0 2px 6px #112d4b0e; }
+@media (max-width: 1050px) {
+ .dashboard-home-grid { grid-template-columns: minmax(0, 1fr); }
+ .dashboard-home-aside { grid-row: 1; }
+}
+@media (max-width: 650px) {
+ .dashboard-home-pair { grid-template-columns: minmax(0, 1fr); }
+}
+.dashboard-metrics { grid-template-columns: 2fr repeat(3,minmax(0,1fr)); gap: .5rem; }
+.dashboard-metrics .metric { padding: .8rem; }
+.dashboard-metrics .metric h2 { margin: .2rem 0; font-size: .88rem; }
+.dashboard-metrics .metric:not(.hero) .value { font-size: 1.15rem; }
+.dashboard-metrics .metric small { display: block; margin-top: .25rem; color: #34516b; }
+.period-bars { display: flex; align-items: end; gap: .75rem; padding-top: .45rem; }
+.period-column { flex: 1; display: grid; gap: .35rem; text-align: center; }
+.period-scale { display: flex; align-items: end; height: 5rem; border-bottom: 1px solid var(--line); background: repeating-linear-gradient(to top,#fff 0 calc(25% - 1px),#edf2f6 calc(25% - 1px) 25%); }
+.period-scale > div { width: 100%; background: linear-gradient(#00bc84,#008862); border-radius: 5px 5px 0 0; }
+.period-column.expense .period-scale > div { background: linear-gradient(#ff767d,#df495b); }
+.dashboard-shortcuts { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .5rem; margin-top: .75rem; }
+.dashboard-shortcuts button { background: #fff; border: 1px solid var(--line); }
+.dashboard-more { margin-top: .65rem; }
+.dashboard-new-movement > summary { background: #e8eff5; border-radius: 8px; }
+@media (max-width: 760px) {
+ .dashboard-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+ .dashboard-metrics .hero { grid-column: 1/-1; }
+ .dashboard-metrics .metric small { font-size: .7rem; }
+ .dashboard-shortcuts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+.dashboard-home-main > .dashboard-metrics { margin: 0; }
+@media (max-width: 1050px) {
+ .dashboard-home-main { display: contents; }
+ .dashboard-home-main > .dashboard-metrics { grid-row: 1; }
+ .dashboard-home-grid > .dashboard-home-aside { grid-row: 2; }
+}
+
+/* Approved Android bottom bar and dedicated More navigation. */
+.native-app #navigation .mobile-navigation-button { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.18rem;min-width:0;min-height:55px;border-radius:9px; }
+.native-app #navigation .mobile-navigation-button svg { display:block;width:22px;height:22px;flex:none; }
+.native-app #navigation .mobile-navigation-button span { font-size:.72rem;line-height:1.2; }
+.native-app .mobile-more-list { display:grid;gap:0;background:white;border:1px solid var(--line);border-radius:15px;margin-bottom:1.2rem;overflow:hidden; }
+.native-app .mobile-more-item { display:flex;align-items:center;gap:.85rem;width:100%;background:white;color:#163457;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:56px;padding:.7rem .9rem; }
+.native-app .mobile-more-item:last-child { border-bottom:0; }
+.native-app .mobile-more-item svg { width:22px;height:22px;color:#087f87;flex:none; }
+.native-app .mobile-more-item span:nth-child(2) { flex:1; }
+.native-app .mobile-more-chevron { color:#7790a5;font-size:1.3rem; }
+
+/* Approved Android header: one compact blue title bar, not a desktop brand header plus page title. */
+.native-app #application > header { min-height:56px;height:56px;justify-content:flex-end;padding:0 .7rem; }
+.native-app #application > header .identity { display:none; }
+.native-app #pageTitle { position:fixed;z-index:12;top:0;left:0;display:flex;align-items:center;height:56px;max-width:calc(100vw - 72px);margin:0;padding:0 1rem;color:white;font-size:1.05rem;line-height:1.2;pointer-events:none; }
+.native-app #application > header #userIdentity {font-size:0;min-width:44px;display:flex;justify-content:center;align-items:center;padding:.25rem;}
+.native-app #application > header #userIdentity .user-avatar {display:none;}
+.native-app #application > header #userIdentity::after {content:'⋮';font-size:1.65rem;color:white;line-height:1; }
+.native-app #connection {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;}
+.native-app main.workspace {padding-top:.7rem;}
+.native-app .module-help {float:none;font-size:.77rem;padding:.35rem .6rem;min-height:32px;margin-bottom:.4rem;}
+
+/* Approved mobile summary: the three secondary cards must fit labels and amounts. */
+.native-app .dashboard-metrics{gap:.4rem;}
+.native-app .dashboard-metrics .metric{padding:.48rem .4rem;}
+.native-app .dashboard-metrics .metric h2{font-size:.72rem;letter-spacing:-.025em;line-height:1.15;overflow-wrap:normal;word-break:normal;}
+.native-app .dashboard-metrics .metric:not(.hero) .value{font-size:clamp(.7rem,3.15vw,.95rem);white-space:nowrap;letter-spacing:-.035em;}
+.native-app .dashboard-metrics .metric small{display:none;}
+.native-app .dashboard-metrics .metric.hero .value{font-size:1.4rem;}
+
+/* Dense Android financial tables are labelled records, not squeezed desktop columns. */
+.native-app .mobile-card-table{overflow:visible;border:0;background:transparent;}
+.native-app .mobile-card-table table{width:100%;display:block;}
+.native-app .mobile-card-table thead{display:none;}
+.native-app .mobile-card-table tbody{display:grid;gap:.7rem;}
+.native-app .mobile-card-table tbody tr{display:grid;gap:.4rem;padding:.75rem;background:#fff;border:1px solid var(--line);border-radius:12px;min-width:0;}
+.native-app .mobile-card-table tbody td{display:flex;justify-content:space-between;align-items:flex-start;gap:.6rem;padding:.25rem .15rem;border:0;min-width:0;overflow-wrap:anywhere;text-align:right;white-space:normal;font-size:.89rem;}
+.native-app .mobile-card-table tbody td::before{content:attr(data-label);flex:0 0 44%;max-width:44%;font-size:.79rem;line-height:1.3;font-weight:700;color:#34516b;text-align:left;overflow-wrap:anywhere;}
+.native-app .mobile-card-table tbody td .actions{justify-content:flex-end;gap:.35rem;}
+.native-app .mobile-card-table tbody td button{max-width:100%;white-space:normal;}
+
+/* Approved desktop sidebar uses matching line icons; mobile bottom navigation is unchanged. */
+html:not(.native-app) #navigation button{display:flex;align-items:center;gap:.75rem;}
+html:not(.native-app) #navigation button svg{width:19px;height:19px;flex:none;stroke-width:1.8;}
+html:not(.native-app) #navigation button[aria-current=page] svg{color:inherit;}
+
+/* Approved web top-bar shortcuts; native Android retains its own per-screen overflow. */
+.header-quick-actions{display:flex;align-items:center;gap:.3rem;margin-left:auto;}
+.header-quick-actions button{display:grid;place-items:center;width:40px;min-width:40px;height:40px;min-height:40px;padding:.4rem;border-radius:10px;background:transparent;color:white;border:0;}
+.header-quick-actions button:hover,.header-quick-actions button:focus-visible{background:#ffffff23;}
+.header-quick-actions svg{width:23px;height:23px;stroke-linecap:round;stroke-linejoin:round;}
+.native-app .header-quick-actions{display:none;}
+
+/* Compact web breakpoints: avoid overflowing the document in 360px calendars. */
+@media(max-width:760px){
+ html:not(.native-app) #application > header{gap:.35rem;min-width:0;}
+ html:not(.native-app) .header-quick-actions{display:none;}
+ html:not(.native-app) #application > header .identity{min-width:0;flex:0 1 auto;}
+ html:not(.native-app) #application > header .identity strong{white-space:nowrap;font-size:.85rem;}
+ html:not(.native-app) #application > header #userMenu{min-width:0;flex:0 1 115px;}
+ html:not(.native-app) #application > header #userIdentity{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+ html:not(.native-app) #navigation{max-width:100vw;min-width:0;overflow-x:auto;}
+ .table-scroll{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;}
+ html:not(.native-app) .table-scroll table{min-width:620px;}
+}
+
+/* Persistent native navigation must stay touchable over long account records. */
+.native-app #navigation{position:fixed!important;z-index:1000!important;isolation:isolate;transform:translateZ(0);pointer-events:auto;}
+.native-app #navigation button{position:relative;z-index:1;pointer-events:auto;}
+.native-app main.workspace{position:relative;z-index:0;isolation:isolate;}
+.native-app .mobile-card-table{position:relative;z-index:auto;}
+
+/* Native labelled cards never inherit the desktop wide-table minimum. */
+.native-app .mobile-card-table table{min-width:0!important;width:100%;max-width:100%;}
+.native-app .mobile-card-table tbody,.native-app .mobile-card-table tr{min-width:0;max-width:100%;}
+.native-app .mobile-card-table td{min-width:0;max-width:100%;}
+
+/* Approved desktop module hierarchy and secondary navigation. */
+@media(min-width:761px){
+ html:not(.native-app) .layout{grid-template-columns:235px minmax(0,1fr);}
+ html:not(.native-app) #navigation{display:flex;flex-direction:column;gap:.14rem;padding:.8rem .55rem;min-width:0;}
+ html:not(.native-app) #navigation>button{margin:0;min-height:42px;padding:.58rem .65rem;}
+ html:not(.native-app) #navigation .desktop-more{margin-top:.7rem;border-top:1px solid #ffffff65;padding-top:.35rem;}
+ html:not(.native-app) #navigation .desktop-more summary{color:white;padding:.7rem .65rem;list-style:none;cursor:pointer;}
+ html:not(.native-app) #navigation .desktop-more summary::after{content:'⌄';float:right;}
+ html:not(.native-app) #navigation .desktop-more[open] summary::after{content:'⌃';}
+ html:not(.native-app) #navigation .desktop-more button{margin:.14rem 0 0 .65rem;width:calc(100% - .65rem);display:flex;align-items:center;gap:.5rem;background:transparent;color:#dbe9f4;text-align:left;}
+ html:not(.native-app) #navigation .desktop-more button svg{width:18px;height:18px;flex:none;}
+ html:not(.native-app) #navigation .sidebar-settings{margin-top:auto!important;border:1px solid #ffffff52;background:#164d73;color:white;font-weight:650;}
+}
+@media(max-width:760px){
+ html:not(.native-app) #navigation .desktop-more{display:block;flex:0 0 auto;min-width:5.5rem;}
+ html:not(.native-app) #navigation .sidebar-settings{display:flex;white-space:nowrap;}
+}
+
+/* Four dashboard totals stay legible in the approved web composition. */
+@media(min-width:1051px){
+ html:not(.native-app) .dashboard-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;}
+ html:not(.native-app) .dashboard-metrics .metric{padding:.72rem;}
+ html:not(.native-app) .dashboard-metrics .metric .value{font-size:clamp(1.05rem,1.25vw,1.55rem);white-space:nowrap;letter-spacing:-.025em;}
+ html:not(.native-app) .dashboard-metrics .metric h2{font-size:.85rem;overflow-wrap:normal;word-break:normal;}
+ html:not(.native-app) .dashboard-metrics .metric small{font-size:.73rem;line-height:1.2;}
+}

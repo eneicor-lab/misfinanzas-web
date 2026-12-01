@@ -113,8 +113,18 @@ if(p.kind==='card_purchase'){const c=n.cards.find(x=>x.id===p.cardId);if(!c||!p.
 }else if(p.kind==='loan_payment'||p.kind==='card_payment'){
 if(!account)throw Error('Cuenta pagadora inexistente');if(!valid(p.amount,1)||!valid(p.capital)||!valid(p.interest)||!valid(p.fees)||p.amount!==p.capital+p.interest+p.fees)throw Error('Distribución inválida');if(!p.confirmed)throw Error('Confirmación requerida');if(account.balance<p.amount)throw Error('Fondos insuficientes');
 if(p.kind==='loan_payment'){const l=n.loans.find(x=>x.id===p.loanId);if(!l||l.closed||p.capital>l.principal)throw Error('Préstamo inválido');if(p.settlement&&(!p.reason||p.reason.trim().length<15||p.capital!==l.principal))throw Error('Liquidación inválida');l.principal-=p.capital;l.closed=l.principal===0;if(valid(p.paidTerms)&&p.paidTerms>=l.paidTerms&&p.paidTerms<=l.terms)l.paidTerms=p.paidTerms;item={...p,status:'posted'};
-}else{const c=n.cards.find(x=>x.id===p.cardId);if(!c||!Array.isArray(p.allocations)||!p.allocations.length||new Set(p.allocations.map(x=>x.purchaseId)).size!==p.allocations.length)throw Error('Distribución de tarjeta inválida');let sum=0;for(const a of p.allocations){const purchase=c.purchases.find(x=>x.id===a.purchaseId&&x.active);if(!purchase||!valid(a.capital)||!valid(a.paidTerms)||a.paidTerms<purchase.paid||a.paidTerms>purchase.terms)throw Error('Compra/cuotas inválidas');const old=outstanding(purchase),next=purchase.amount-MF_SAFETY.allocated(purchase.amount,a.paidTerms,purchase.terms);if(old-next!==a.capital)throw Error('Capital no coincide con cuotas');purchase.paid=a.paidTerms;sum+=a.capital}if(sum!==p.capital)throw Error('Distribución de capital no cuadra');item={...p,status:'posted'};
+}else{const c=n.cards.find(x=>x.id===p.cardId);if(!c||!Array.isArray(p.allocations)||!p.allocations.length||new Set(p.allocations.map(x=>x.purchaseId)).size!==p.allocations.length)throw Error('Distribución de tarjeta inválida');let sum=0;for(const a of p.allocations){const purchase=c.purchases.find(x=>x.id===a.purchaseId&&x.active);if(!purchase||!valid(a.capital)||!valid(a.paidTerms)||a.paidTerms<purchase.paid||a.paidTerms>purchase.terms)throw Error('Compra/cuotas inválidas');const old=outstanding(purchase);
+if(a.actualPrincipal===true){
+ if(a.capital>old||a.paidTerms===purchase.terms&&a.capital!==old)throw Error('Capital supera el saldo o deja capital sin cuotas');
+ purchase.principalPaid=purchase.amount-old+a.capital;
+}else{
+ if(Object.hasOwn(purchase,'principalPaid'))throw Error('Selecciona el capital real del abono');
+ const next=purchase.amount-MF_SAFETY.allocated(purchase.amount,a.paidTerms,purchase.terms);
+ if(old-next!==a.capital)throw Error('Capital no coincide con cuotas');
+}
+purchase.paid=a.paidTerms;sum+=a.capital}if(sum!==p.capital)throw Error('Distribución de capital no cuadra');item={...p,status:'posted'};
 }account.balance-=p.amount;
+}else if(p.kind==='loan_restructure'){const l=n.loans.find(x=>x.id===p.loanId);if(!l||!valid(p.targetPrincipal)||p.targetPrincipal>l.original||p.targetPrincipal===l.principal||!p.confirmed||!p.reason||p.reason.trim().length<15)throw Error('Acuerdo de préstamo inválido');const before=l.principal;if(p.amount!==Math.abs(p.targetPrincipal-before))throw Error('Diferencia de préstamo inconsistente');l.principal=p.targetPrincipal;l.closed=l.principal===0;item={...p,before,difference:l.principal-before,status:'posted'};
 }else if(p.kind==='schedule'){if(!valid(p.amount,1)||!p.targetId)throw Error('Programación inválida');item={...p,status:'pending'};
 }else throw Error('Tipo desconocido');n.entries.push(item);n.keys.push(p.key);return {state:n,duplicate:false}}
 const api={fresh,addAccount,addLoan,addCard,apply,outstanding,cardBalance,dateOK};if(typeof module!=='undefined'&&module.exports)module.exports=api;root.MF48_LEDGER=api;
@@ -129,6 +139,7 @@ for(const [id,v] of a0)if(a1.get(id)!==v)journal.push({type:'asset_cash',id,delt
 for(const [id,v] of l0)if(l1.get(id)!==v)journal.push({type:'liability_loan',id,delta:l1.get(id)-v});
 for(const [id,v] of c0)if(c1.get(id)!==v)journal.push({type:'liability_card',id,delta:c1.get(id)-v});
 if(p.kind==='card_purchase')journal.push({type:'expense_purchase',id:p.purchaseId,delta:MF_SAFETY.outstanding(p)});
+if(p.kind==='loan_restructure'){const d=r.state.entries.at(-1).difference;journal.push({type:'adjustment_negotiation',id:p.loanId,delta:d})}
 if(p.kind==='card_unify'){const d=r.state.entries.at(-1).difference;if(d)journal.push({type:'adjustment_negotiation',id:p.purchaseId,delta:d})}
 if(p.kind==='loan_payment'||p.kind==='card_payment'){if(p.interest)journal.push({type:'expense_interest',id:p.id,delta:p.interest});if(p.fees)journal.push({type:'expense_fees',id:p.id,delta:p.fees})}
 const cash=journal.filter(x=>x.type==='asset_cash').reduce((a,x)=>a+x.delta,0);const debt=journal.filter(x=>x.type.startsWith('liability_')).reduce((a,x)=>a+x.delta,0);const expense=journal.filter(x=>x.type.startsWith('expense_')||x.type==='adjustment_negotiation').reduce((a,x)=>a+x.delta,0);

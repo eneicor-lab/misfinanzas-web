@@ -1,0 +1,393 @@
+{
+  "version": "2.7.6",
+  "baseline": "9890a5a2712863ce70bdcf9be41795d530d5718a",
+  "requirements": [
+    {
+      "id": "AYU-01",
+      "title": "Centro de ayuda",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Apertura del Centro de ayuda"
+      ]
+    },
+    {
+      "id": "AYU-02",
+      "title": "Búsqueda local",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Búsqueda local de Coomeva"
+      ]
+    },
+    {
+      "id": "AYU-03",
+      "title": "Contexto de campo",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada."
+      ]
+    },
+    {
+      "id": "AYU-04",
+      "title": "Ayuda de módulo",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada."
+      ]
+    },
+    {
+      "id": "AYU-05",
+      "title": "Procedimientos",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46645133657: comprobación agrupada de los 25 temas versionados."
+      ]
+    },
+    {
+      "id": "AYU-06",
+      "title": "Ejemplos ficticios",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46645133657: comprobación agrupada de los 25 temas versionados."
+      ]
+    },
+    {
+      "id": "AYU-07",
+      "title": "Preguntas y errores",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46645133657: comprobación agrupada de los 25 temas versionados."
+      ]
+    },
+    {
+      "id": "AYU-08",
+      "title": "Manual consultable/descargable",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Descarga y lectura del manual HTML"
+      ]
+    },
+    {
+      "id": "AYU-09",
+      "title": "Contenido único versionado",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "AYU-10",
+      "title": "Trazabilidad de contenido",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46645133657: comprobación agrupada de los 25 temas versionados."
+      ]
+    },
+    {
+      "id": "AYU-11",
+      "title": "Ayuda offline",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Ayuda web recargada sin conexión. Android físico pendiente de evidencia"
+      ]
+    },
+    {
+      "id": "AYU-12",
+      "title": "Sin servicios externos",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada."
+      ]
+    },
+    {
+      "id": "AYU-13",
+      "title": "Cobertura funcional",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46645133657: comprobación agrupada de los 25 temas versionados."
+      ]
+    },
+    {
+      "id": "AYU-14",
+      "title": "Accesibilidad responsive",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada."
+      ]
+    },
+    {
+      "id": "AYU-15",
+      "title": "Novedades",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46645133657: comprobación agrupada de los 25 temas versionados."
+      ]
+    },
+    {
+      "id": "ASI-01",
+      "title": "Configuración inicial",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "ASI-02",
+      "title": "Respaldo y recuperación",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. La prueba monta el asistente compartido con formularios sintéticos."
+      ]
+    },
+    {
+      "id": "ASI-03",
+      "title": "Notificaciones",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. La prueba monta el asistente compartido con formularios sintéticos."
+      ]
+    },
+    {
+      "id": "ASI-04",
+      "title": "Financiación",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. La prueba monta el asistente compartido con formularios sintéticos."
+      ]
+    },
+    {
+      "id": "ASI-05",
+      "title": "Obligaciones complejas",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. La prueba monta el asistente compartido con formularios sintéticos."
+      ]
+    },
+    {
+      "id": "ASI-06",
+      "title": "Seguridad y acceso",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. La prueba monta el asistente compartido con formularios sintéticos."
+      ]
+    },
+    {
+      "id": "ASI-07",
+      "title": "Conciliación",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. La prueba monta el asistente compartido con formularios sintéticos."
+      ]
+    },
+    {
+      "id": "GFI-01",
+      "title": "Conciliación",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638825407: comparación de saldo sin aplicar ajustes y apertura del historial de conciliación."
+      ]
+    },
+    {
+      "id": "GFI-02",
+      "title": "Calendario",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Calendario en tres resoluciones. Variantes del calendario por verificar"
+      ]
+    },
+    {
+      "id": "GFI-03",
+      "title": "Flujo proyectado",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Proyección y programación financiera en recorrido aislado"
+      ]
+    },
+    {
+      "id": "GFI-04",
+      "title": "Alertas preventivas",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "GFI-05",
+      "title": "Cierre mensual",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Cierre mensual y revisión 1"
+      ]
+    },
+    {
+      "id": "OPE-01",
+      "title": "Búsqueda global",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Búsqueda y consulta del movimiento"
+      ]
+    },
+    {
+      "id": "OPE-02",
+      "title": "Plantillas",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Creación de plantilla desde movimiento"
+      ]
+    },
+    {
+      "id": "OPE-03",
+      "title": "Duplicar movimientos",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Duplicación revisada de movimiento"
+      ]
+    },
+    {
+      "id": "OPE-04",
+      "title": "Excel y CSV",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Descarga Excel y comprobaciones OOXML/CSV del dominio"
+      ]
+    },
+    {
+      "id": "OPE-05",
+      "title": "Estado de funcionamiento",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638426372: Estado sin evidencia muestra Sin verificar, sin enlaces a consolas"
+      ]
+    },
+    {
+      "id": "NOT-01",
+      "title": "Avisos nativos",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: Aviso nativo real en emulador API 35"
+      ]
+    },
+    {
+      "id": "NOT-02",
+      "title": "Permisos oficiales",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: revocación y recuperación de permiso; publicación, retirada y estado persistente en emulador."
+      ]
+    },
+    {
+      "id": "NOT-03",
+      "title": "Segundo plano y restricciones",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-04",
+      "title": "Preferencias por tipo",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-05",
+      "title": "Acciones rápidas seguras",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: Lectura y cola cifrada. Casos de las demás acciones requieren evidencia adicional"
+      ]
+    },
+    {
+      "id": "NOT-06",
+      "title": "Navegación autenticada",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-07",
+      "title": "Privacidad de bloqueo",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: Contenido genérico y visibilidad privada en emulador"
+      ]
+    },
+    {
+      "id": "NOT-08",
+      "title": "Canales horarios prioridades",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "NOT-09",
+      "title": "Bandeja interna consistente",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: Ambos sentidos en servicios aislados. Teléfono físico pendiente"
+      ]
+    },
+    {
+      "id": "NOT-10",
+      "title": "Reinicio actualización conectividad",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: Reinicio y reinstalación de la misma APK. Actualización desde 2.7.5 pendiente"
+      ]
+    },
+    {
+      "id": "NOT-11",
+      "title": "Identidad idempotencia cancelación",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: Idempotencia, retirada y permiso en emulador"
+      ]
+    },
+    {
+      "id": "NOT-12",
+      "title": "Prueba nativa",
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: revocación y recuperación de permiso; publicación, retirada y estado persistente en emulador."
+      ]
+    }
+  ],
+  "excluded": [
+    "IA conversacional",
+    "Conexiones bancarias automáticas",
+    "Adjuntos",
+    "Papelera financiera general"
+  ],
+  "constraints": [
+    "Un titular",
+    "No ejecutar Lanzar definitiva",
+    "Sin instalaciones PC ni servicios nuevos",
+    "Reutilizar motores y evidencias"
+  ]
+}

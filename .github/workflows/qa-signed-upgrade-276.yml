@@ -1,0 +1,58 @@
+name: Verify signed APK upgrade for the selected revision
+on:
+  workflow_call:
+    inputs:
+      build_run:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Successful signed build run for this revision
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN: ${{ inputs.build_run }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Verify signed build for the selected revision
+        run: |
+          sdkmanager "build-tools;35.0.0"
+          bash tools/prepare-signed-delivery-276.sh "$BUILD_RUN" "$GITHUB_SHA" artifacts --same-run
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Upgrade from installed 2.7.5 and verify application entry
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: true
+          script: python3 tools/qa-integrated-android-i.py
+      - name: Bind emulator evidence to the exact build and APK
+        run: |
+          jq -n --arg source "$GITHUB_SHA" --arg build "$BUILD_RUN" \
+            --arg sha256 "$(sha256sum artifacts/MisFinanzas-2.7.6-signed.apk | cut -d ' ' -f 1)" \
+            '{source:$source,build:$build,sha256:$sha256}' > artifacts/UPGRADE.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upgrade-proof-276
+          path: |
+            artifacts/ANDROID_ENTRY_QA.txt
+            artifacts/UPGRADE.json
+          if-no-files-found: error
