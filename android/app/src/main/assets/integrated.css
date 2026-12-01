@@ -136,3 +136,10 @@ header .build-version::before { content: "v"; }
 html:not(.native-app) #navigation button{display:flex;align-items:center;gap:.75rem;}
 html:not(.native-app) #navigation button svg{width:19px;height:19px;flex:none;stroke-width:1.8;}
 html:not(.native-app) #navigation button[aria-current=page] svg{color:inherit;}
+
+/* Approved web top-bar shortcuts; native Android retains its own per-screen overflow. */
+.header-quick-actions{display:flex;align-items:center;gap:.3rem;margin-left:auto;}
+.header-quick-actions button{display:grid;place-items:center;width:40px;min-width:40px;height:40px;min-height:40px;padding:.4rem;border-radius:10px;background:transparent;color:white;border:0;}
+.header-quick-actions button:hover,.header-quick-actions button:focus-visible{background:#ffffff23;}
+.header-quick-actions svg{width:23px;height:23px;stroke-linecap:round;stroke-linejoin:round;}
+.native-app .header-quick-actions{display:none;}
