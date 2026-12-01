@@ -33,6 +33,8 @@ test('password visibility and logout from the lock screen on both platforms',asy
   return route.fulfill({status:200,json:body});
  });
  await page.clock.install();
+ // This validates the real integrated login, not the legacy component-only app.html.
+ await page.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
  await page.goto('/');
  const password=page.locator('#password');
  const unlock=page.locator('#unlockKey');
