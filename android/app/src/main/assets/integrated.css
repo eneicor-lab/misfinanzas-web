@@ -120,3 +120,14 @@ header .build-version::before { content: "v"; }
 .native-app .dashboard-metrics .metric:not(.hero) .value{font-size:clamp(.7rem,3.15vw,.95rem);white-space:nowrap;letter-spacing:-.035em;}
 .native-app .dashboard-metrics .metric small{display:none;}
 .native-app .dashboard-metrics .metric.hero .value{font-size:1.4rem;}
+
+/* Dense Android financial tables are labelled records, not squeezed desktop columns. */
+.native-app .mobile-card-table{overflow:visible;border:0;background:transparent;}
+.native-app .mobile-card-table table{width:100%;display:block;}
+.native-app .mobile-card-table thead{display:none;}
+.native-app .mobile-card-table tbody{display:grid;gap:.7rem;}
+.native-app .mobile-card-table tbody tr{display:grid;gap:.4rem;padding:.75rem;background:#fff;border:1px solid var(--line);border-radius:12px;min-width:0;}
+.native-app .mobile-card-table tbody td{display:flex;justify-content:space-between;align-items:flex-start;gap:.6rem;padding:.25rem .15rem;border:0;min-width:0;overflow-wrap:anywhere;text-align:right;white-space:normal;font-size:.89rem;}
+.native-app .mobile-card-table tbody td::before{content:attr(data-label);flex:0 0 44%;max-width:44%;font-size:.79rem;line-height:1.3;font-weight:700;color:#34516b;text-align:left;overflow-wrap:anywhere;}
+.native-app .mobile-card-table tbody td .actions{justify-content:flex-end;gap:.35rem;}
+.native-app .mobile-card-table tbody td button{max-width:100%;white-space:normal;}
