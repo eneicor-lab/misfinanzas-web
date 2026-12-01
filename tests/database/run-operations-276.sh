@@ -79,6 +79,7 @@ if [[ "${MF_COMMIT_MESSAGE:-}" == *"[focused-ui]"* ]]; then
  pg -d postgres -f /catalog-fixture.sql
  if [[ "$MF_COMMIT_MESSAGE" == *"[ui-from-movements]"* ]]; then export MF_UI_FROM=movements;fi
  npx playwright test --config=playwright.operations-276.config.cjs
+ npx playwright test --config=playwright.config.cjs --project=desktop --project=mobile tests/browser/access-controls-276.spec.cjs
 fi
 
 if [[ "${MF_NATIVE_PROOF:-}" == 1 ]]; then
