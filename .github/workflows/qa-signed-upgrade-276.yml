@@ -1,0 +1,48 @@
+name: Verify the existing signed APK upgrade
+on:
+  push:
+    branches: [integration/misfinanzas-2.7.6]
+    paths:
+      - .github/workflows/qa-signed-upgrade-276.yml
+      - tools/qa-integrated-android-i.py
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: cce786222754dddfb09b8d53d569c30d47442cd1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reuse original signed APK and compare the application source
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$SOURCE_SHA"
+          git diff --exit-code "$SOURCE_SHA" HEAD -- web android/app/src/main android/app/build.gradle.kts package.json
+          gh run download 46645133657 --name "signed-android-$SOURCE_SHA" --dir artifacts
+          test "$(cat artifacts/COMMIT.txt)" = "$SOURCE_SHA"
+          (cd artifacts && sha256sum -c SHA256SUMS.txt)
+          grep -Fi '08da57bab4097f2ae71f4093a14d220e44c660f456a152ee01f8d224ab73d94b' artifacts/SIGNATURE.txt
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Upgrade from installed 2.7.5 and verify application entry
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: true
+          script: python3 tools/qa-integrated-android-i.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upgrade-proof-276
+          path: artifacts/ANDROID_ENTRY_QA.txt
+          if-no-files-found: error

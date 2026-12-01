@@ -6,8 +6,8 @@ Esta matriz complementa requirements-276.json. «Evidencia parcial» indica el c
 | --- | --- | --- |
 | AYU-01 | Ayuda y manual | Centro de ayuda integrado en navegador |
 | AYU-02 | Ayuda y manual | Búsqueda de Coomeva en el Centro de ayuda |
-| AYU-03 | Ayuda y manual | Pendiente de evidencia individual |
-| AYU-04 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-03 | Ayuda y manual | Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. |
+| AYU-04 | Ayuda y manual | Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. |
 | AYU-05 | Ayuda y manual | Los 25 temas incluyen procedimientos con pasos. |
 | AYU-06 | Ayuda y manual | Los 25 temas incluyen ejemplos. |
 | AYU-07 | Ayuda y manual | Los 25 temas incluyen preguntas y respuestas. |
@@ -15,18 +15,18 @@ Esta matriz complementa requirements-276.json. «Evidencia parcial» indica el c
 | AYU-09 | Ayuda y manual | Contenido de ayuda y manual generado desde la misma fuente versionada |
 | AYU-10 | Ayuda y manual | Cada tema tiene un identificador único y referencias a requisitos. |
 | AYU-11 | Ayuda y manual | Ayuda web recargada sin conexión. Validación Android específica pendiente. |
-| AYU-12 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-12 | Ayuda y manual | Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. |
 | AYU-13 | Ayuda y manual | Cobertura de módulos sin faltantes y comprobación agrupada de los 25 temas. |
-| AYU-14 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-14 | Ayuda y manual | Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. |
 | AYU-15 | Ayuda y manual | Tema de novedades versionado con referencia AYU-15. |
 | ASI-01 | Asistentes guiados | Pendiente de evidencia individual |
-| ASI-02 | Asistentes guiados | Pendiente de evidencia individual |
-| ASI-03 | Asistentes guiados | Pendiente de evidencia individual |
-| ASI-04 | Asistentes guiados | Pendiente de evidencia individual |
-| ASI-05 | Asistentes guiados | Pendiente de evidencia individual |
-| ASI-06 | Asistentes guiados | Pendiente de evidencia individual |
-| ASI-07 | Asistentes guiados | Pendiente de evidencia individual |
-| GFI-01 | Gestión financiera | Pendiente de evidencia individual |
+| ASI-02 | Asistentes guiados | Asistente compartido verificado en Chromium con formulario sintético y confirmación explícita. Recorrido específico por módulo aún pendiente. |
+| ASI-03 | Asistentes guiados | Asistente compartido verificado en Chromium con formulario sintético y confirmación explícita. Recorrido específico por módulo aún pendiente. |
+| ASI-04 | Asistentes guiados | Asistente compartido verificado en Chromium con formulario sintético y confirmación explícita. Recorrido específico por módulo aún pendiente. |
+| ASI-05 | Asistentes guiados | Asistente compartido verificado en Chromium con formulario sintético y confirmación explícita. Recorrido específico por módulo aún pendiente. |
+| ASI-06 | Asistentes guiados | Asistente compartido verificado en Chromium con formulario sintético y confirmación explícita. Recorrido específico por módulo aún pendiente. |
+| ASI-07 | Asistentes guiados | Asistente compartido verificado en Chromium con formulario sintético y confirmación explícita. Recorrido específico por módulo aún pendiente. |
+| GFI-01 | Gestión financiera | Actions 46638825407: comparación de saldo sin aplicar ajustes y apertura del historial de conciliación. |
 | GFI-02 | Gestión financiera | Calendario visible en 360, 768 y 1366 píxeles. Caso funcional de programación ejecutado antes del fallo intermedio de movimientos. |
 | GFI-03 | Gestión financiera | Flujo proyectado y programación ejercitados en el tramo previo al fallo intermedio de movimientos. Vistas responsive en el recorrido final. |
 | GFI-04 | Gestión financiera | Pendiente de evidencia individual |

@@ -23,32 +23,47 @@
     {
       "id": "AYU-03",
       "title": "Contexto de campo",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada."
+      ]
     },
     {
       "id": "AYU-04",
       "title": "Ayuda de módulo",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada."
+      ]
     },
     {
       "id": "AYU-05",
       "title": "Procedimientos",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46645133657: comprobación agrupada de los 25 temas versionados."
+      ]
     },
     {
       "id": "AYU-06",
       "title": "Ejemplos ficticios",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46645133657: comprobación agrupada de los 25 temas versionados."
+      ]
     },
     {
       "id": "AYU-07",
       "title": "Preguntas y errores",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46645133657: comprobación agrupada de los 25 temas versionados."
+      ]
     },
     {
       "id": "AYU-08",
@@ -68,8 +83,11 @@
     {
       "id": "AYU-10",
       "title": "Trazabilidad de contenido",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46645133657: comprobación agrupada de los 25 temas versionados."
+      ]
     },
     {
       "id": "AYU-11",
@@ -83,26 +101,38 @@
     {
       "id": "AYU-12",
       "title": "Sin servicios externos",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada."
+      ]
     },
     {
       "id": "AYU-13",
       "title": "Cobertura funcional",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46645133657: comprobación agrupada de los 25 temas versionados."
+      ]
     },
     {
       "id": "AYU-14",
       "title": "Accesibilidad responsive",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada."
+      ]
     },
     {
       "id": "AYU-15",
       "title": "Novedades",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46645133657: comprobación agrupada de los 25 temas versionados."
+      ]
     },
     {
       "id": "ASI-01",
@@ -113,44 +143,65 @@
     {
       "id": "ASI-02",
       "title": "Respaldo y recuperación",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. La prueba monta el asistente compartido con formularios sintéticos."
+      ]
     },
     {
       "id": "ASI-03",
       "title": "Notificaciones",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. La prueba monta el asistente compartido con formularios sintéticos."
+      ]
     },
     {
       "id": "ASI-04",
       "title": "Financiación",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. La prueba monta el asistente compartido con formularios sintéticos."
+      ]
     },
     {
       "id": "ASI-05",
       "title": "Obligaciones complejas",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. La prueba monta el asistente compartido con formularios sintéticos."
+      ]
     },
     {
       "id": "ASI-06",
       "title": "Seguridad y acceso",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. La prueba monta el asistente compartido con formularios sintéticos."
+      ]
     },
     {
       "id": "ASI-07",
       "title": "Conciliación",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Prueba agrupada tests/help-guide-browser-276.cjs en Chromium: ayuda de campo, enlace al módulo, ancho 360/1366, recursos locales y confirmación guiada. La prueba monta el asistente compartido con formularios sintéticos."
+      ]
     },
     {
       "id": "GFI-01",
       "title": "Conciliación",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46638825407: comparación de saldo sin aplicar ajustes y apertura del historial de conciliación."
+      ]
     },
     {
       "id": "GFI-02",
@@ -242,8 +293,11 @@
     {
       "id": "NOT-02",
       "title": "Permisos oficiales",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: revocación y recuperación de permiso; publicación, retirada y estado persistente en emulador."
+      ]
     },
     {
       "id": "NOT-03",
@@ -317,8 +371,11 @@
     {
       "id": "NOT-12",
       "title": "Prueba nativa",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "PROBADO_AISLADO",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 46551263081: revocación y recuperación de permiso; publicación, retirada y estado persistente en emulador."
+      ]
     }
   ],
   "excluded": [
