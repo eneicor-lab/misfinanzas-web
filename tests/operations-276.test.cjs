@@ -47,4 +47,18 @@ const forecast=O.forecast(s,[{id:'a',date,type:'transfer',amount:50000,from:'cas
 
 
 let scheduled=E.fresh(MF_BANK.createState([{id:'scheduled-cash',name:'Cuenta ficticia de cuotas',kind:'asset',opening:200000}]));scheduled=E.addLoan(scheduled,{id:'scheduled-loan',name:'Contrato ficticio',original:100000,principal:100000,terms:2,paidTerms:0});let sw=O.workspace(scheduled);sw.contracts.push({id:'contract-proof',targetId:'scheduled-loan',from:date,firstDue:date,terms:2,paidTermsAtChange:0,accountId:'scheduled-cash',interest:1000});scheduled=O.saveWorkspace(scheduled,sw,E);scheduled=E.postDebt(scheduled,{id:'scheduled-payment',key:'scheduled-payment',date,kind:'loan_payment',loanId:'scheduled-loan',accountId:'scheduled-cash',capital:50000,interest:1000,fees:0,amount:51000,paidTerms:1,confirmed:true,reason:'Pago real ficticio de primera cuota'}).state;const future=O.calendar({book:scheduled,reminders:[],preferences:{},from:date,to:O.monthDate(date,3)}).filter(e=>e.recordId==='scheduled-loan');assert.equal(future.length,1);assert.equal(future[0].amount,51000);assert.equal(future[0].date,O.monthDate(date,1));assert.throws(()=>O.saveWorkspace(scheduled,{...O.workspace(scheduled),contracts:[]},E));console.log('PASS future loan schedule excludes paid installments and preserves immutable dated contracts');
+let cards=E.addCard(pastBook,{id:'card',name:'Tarjeta sintética',limit:100000});
+for(const [purchaseId,amount] of [['a',12000],['b',6000]])
+ cards=E.postDebt(cards,{id:'purchase:'+purchaseId,key:'purchase:'+purchaseId,kind:'card_purchase',cardId:'card',
+  purchaseId,name:'Compra ficticia '+purchaseId,amount,terms:3,paid:0,date}).state;
+const cardTerms=O.workspace(cards);
+cardTerms.contracts.push(
+ {id:'card-terms',targetId:'card',from:'2030-01-01',firstDue:'2030-01-01',interestBasis:'effective',rate:1,unit:'EM',management:700,chargeInterval:2},
+ {id:'purchase-terms',targetId:'b',from:'2030-01-01',firstDue:'2030-01-01',interestBasis:'effective',rate:0,unit:'EM',management:500},
+);
+cards=O.saveWorkspace(cards,cardTerms,E);
+const cardForecast=O.calendar({book:cards,reminders:[],preferences:{creditDates:{card:{cutDay:6,payDay:15}}},
+ from:'2030-01-01',to:'2030-03-31'}).filter(row=>row.id.startsWith('card_payment:'));
+assert.deepEqual(cardForecast.map(row=>row.amount),[6820,6080,6740]);
+console.log('PASS card default rate, particular zero rate and bimonthly product fee charged once across two purchases');
 if(process.env.OPS_SNAPSHOT)fs.writeFileSync(process.env.OPS_SNAPSHOT,JSON.stringify(s));

@@ -58,13 +58,13 @@ Esta matriz complementa requirements-276.json. «Evidencia parcial» indica el c
 
 | Criterios | Verificación y alcance pendiente |
 | --- | --- |
-| FIN-CRE-01–03 y FIN-CRE-08 | Hay importes por producto y por financiación. Quedan periodicidad/vigencia completa de cargos, tasas predeterminadas y ajustes individuales en contratos. |
+| FIN-CRE-01–03 y FIN-CRE-08 | La proyección acepta cargos periódicos por producto, tasa EA/EM predeterminada de tarjeta y tasa particular de compra, incluido cero. El caso focalizado verifica que el cargo de manejo se cuenta una vez y mantiene el capital contractual. Pendiente ajuste puntual de una cuota y cotejo con pagos reales. |
 | FIN-CRE-04 y FIN-CRE-10 | El simulador calcula capital constante, cuota fija, cero interés y cuotas manuales con fechas y conversión EA/EM. Pendiente aplicar las modalidades al ciclo completo de contratos y proyecciones. |
 | FIN-CRE-05–07 y FIN-CRE-09 | Hay condiciones futuras, consolidación sin movimiento de efectivo y proyecciones con evidencia focalizada. Requieren validar el historial por cuota, todas las modalidades y la conciliación de estimaciones frente a cobros reales. |
 | FIN-PRE-01–10 | Desembolso, cobros parciales, discriminación de capital/interés y vigencias futuras probados en aislado. Pendientes los criterios detallados de beneficiarios, periodicidad, financiación y asignación de cobros por cuota. |
 | FIN-PRE-11–13 | La baja total por pérdida y su efecto patrimonial sin salida de efectivo tienen evidencia local. Pendientes confirmación y clasificación según catálogos, y recálculo individual de cuotas por condonación. |
 | FIN-PRE-15 | Recuperación tras cierre comprobada en el dominio: abono a cuenta elegida, conservación de la baja original y del cierre, clasificación separada, reintento idempotente y rechazo de exceso. Pendiente prueba integral en navegador y Android. |
-| FIN-PRE-16 | Se incorporó la pausa por préstamo. Conserva fechas, importes y proyecciones, y registra la decisión en el historial. La prueba web comprueba el estado de la misma notificación en el servicio aislado. |
+| FIN-PRE-16 | Se incorporó la pausa por préstamo. Conserva fechas, importes y proyecciones, y registra la decisión en el historial. Actions 46553080270 comprobó en la misma notificación del servicio aislado la pausa y reactivación de una cuota pendiente. |
 | FIN-PRE-14 | Se añadieron condiciones futuras, gracia y registro de capital pactado. El estado de cumplimiento deriva del capital realmente recibido. Pendiente validar el flujo completo con historia de refinanciación y acuerdos por importe inferior. |
 | FIN-PRE-17 | Cartera filtrable por beneficiario y por estado, con principal vencido y antigüedad, cobros, bajas y recuperaciones. El dominio tiene evidencia focalizada. |
 | SEG-REC-01 | Recuperación cifrada desde Drive verificada en aislado para 18 tablas. El navegador bloquea la restauración que eliminaría historial reciente. |

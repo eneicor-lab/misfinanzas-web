@@ -50,7 +50,44 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
   });
  }
 
- function creditTerms(product,purchase){const target=purchase||product,last=w().contracts.filter(v=>v.targetId===target.id).at(-1)||{};form('Condiciones futuras de financiación',[field('from','Vigencia desde','date',new Date(Date.now()+86400000).toISOString().slice(0,10)),field('firstDue','Próximo pago previsto','date',last.firstDue||new Date(Date.now()+86400000).toISOString().slice(0,10)),field('accountId','Cuenta prevista de pago','select',last.accountId||'',accountOptions()),field('interest','Interés por cuota COP','number',last.interest||0),field('insurance','Seguro por cuota COP','number',last.insurance||0),field('management','Cuota de manejo COP; puede ser cero','number',last.management||0),field('reason','Explicación del cambio')],d=>{if(d.from<=today()||d.firstDue<d.from||d.reason.trim().length<15)throw Error('La vigencia debe ser futura; explica el cambio');return update(next=>next.contracts.push({...d,id:uid(),targetId:target.id,productId:product.id,kind:purchase?'purchase':product.purchases?'card':'loan',paidTermsAtChange:product.paidTerms||0,principalAtChange:product.principal||0}));});}
+ function creditTerms(product,purchase) {
+  const target=purchase||product;
+  const last=w().contracts.filter(version=>version.targetId===target.id).at(-1)||{};
+  const nextDay=new Date(Date.now()+86400000).toISOString().slice(0,10);
+  const kinds=[['fixed-cop','Interés fijo en COP'],['effective','Tasa efectiva particular']];
+  if(purchase)kinds.unshift(['inherit','Tasa predeterminada de la tarjeta']);
+  const terms=[
+   field('from','Vigencia desde','date',nextDay),
+   field('firstDue','Primer pago con estas condiciones','date',last.firstDue>nextDay?last.firstDue:nextDay),
+   field('accountId','Cuenta prevista de pago','select',last.accountId||'',accountOptions()),
+   field('interestBasis',purchase?'Interés de esta compra':'Condición predeterminada de interés','select',
+    last.interestBasis||(purchase&&!last.id?'inherit':'fixed-cop'),kinds),
+   field('interest','Interés fijo COP por cuota','number',last.interest||0),
+   field('rate','Tasa efectiva (%)','text',String(last.rate??0)),
+   field('unit','Periodicidad de la tasa','select',last.unit||'EM',[['EM','Efectiva mensual'],['EA','Efectiva anual']]),
+   field('insurance','Seguro COP','number',last.insurance||0),
+   ...(!purchase?[field('management','Cuota de manejo COP','number',last.management||0)]:[]),
+   field('other','Otros cargos COP','number',last.other||0),
+   field('chargeInterval','Periodicidad de los cargos','select',String(last.chargeInterval||1),
+    [['1','Mensual'],['2','Bimestral'],['3','Trimestral'],['6','Semestral'],['12','Anual']]),
+   field('reason','Explicación del cambio')
+  ];
+  if(!purchase&&!product.purchases)terms.splice(7,0,field('method','Amortización proyectada','select',last.method||'constant',
+   [['constant','Capital constante'],['fixed','Cuota fija'],['zero','Sin intereses']]));
+  form('Condiciones futuras de financiación',terms,data=>{
+   if(data.from<=today()||data.firstDue<data.from||data.reason.trim().length<15)
+    throw Error('La vigencia debe ser futura; explica el cambio');
+    if(data.interestBasis==='effective')O.simulate({principal:1,terms:1,rate:data.rate,unit:data.unit});
+   return update(next=>{
+    if(next.contracts.some(version=>version.targetId===target.id&&version.from===data.from))
+     throw Error('Ya existe una revisión para esa fecha de vigencia');
+    next.contracts.push({...data,chargeInterval:Number(data.chargeInterval),id:uid(),targetId:target.id,
+     productId:product.id,kind:purchase?'purchase':product.purchases?'card':'loan',
+     paidTermsAtChange:product.paidTerms||0,principalAtChange:product.principal||0});
+   });
+  });
+ }
+
  function restructure(loan){form('Acuerdo o refinanciación de préstamo',[field('targetPrincipal','Capital pendiente acordado COP','number',loan.principal),field('reason','Motivo detallado del acuerdo')],async d=>{await C.requireOperations();const difference=Math.abs(d.targetPrincipal-loan.principal);if(!difference)throw Error('El capital acordado coincide; para intereses usa Condiciones futuras');if(d.reason.trim().length<15)throw Error('Explica el acuerdo en al menos 15 caracteres');if(!confirm('No se registrará un cobro ni pago ficticio. El acuerdo y los pagos anteriores quedarán en el historial. ¿Confirmas?'))return;await commit(s=>{const id=uid();return E.postDebt(s,{id,key:id,date:today(),kind:'loan_restructure',loanId:loan.id,amount:difference,targetPrincipal:d.targetPrincipal,reason:d.reason,confirmed:true}).state;});});}
  function consolidateLoans(){const loans=state().debt.loans.filter(l=>!l.closed&&l.principal>0);if(!loans.length)throw Error('No hay préstamos pendientes');form('Consolidar o refinanciar préstamos',[{...field('originIds','Préstamos del acuerdo','select',loans[0].id,loans.map(l=>[l.id,l.name+' — '+money(l.principal)])),multiple:true},field('name','Nombre del nuevo contrato'),{...field('terms','Cuotas del nuevo contrato','number',12),min:1,max:600},field('interest','Interés por cuota COP','number',0),field('insurance','Seguro por cuota COP','number',0),field('management','Cargo por cuota COP','number',0),field('firstDue','Primer pago del nuevo contrato','date',new Date(Date.now()+86400000).toISOString().slice(0,10)),field('accountId','Cuenta prevista de pago','select','',accountOptions()),field('reason','Motivo del acuerdo; mínimo 15 caracteres')],async d=>{await C.requireOperations();const selected=loans.filter(l=>d.originIds.includes(l.id));if(!selected.length||selected.length!==new Set(d.originIds).size||d.reason.trim().length<15||d.firstDue<=today())throw Error('Revisa contratos, fecha y explicación');const principal=selected.reduce((n,l)=>n+l.principal,0),simulation=O.simulate({principal,terms:d.terms,interest:d.interest,insurance:d.insurance,management:d.management});if(!confirm('Capital consolidado: '+money(principal)+'. Costo total proyectado: '+money(simulation.total)+'. Se conservarán los contratos y pagos anteriores; no se moverá efectivo. ¿Confirmas el nuevo contrato?'))return;await commit(book=>{let next=book;for(const loan of selected){const id=uid();next=E.postDebt(next,{id,key:id,date:today(),kind:'loan_restructure',loanId:loan.id,targetPrincipal:0,amount:loan.principal,reason:d.reason,confirmed:true}).state;}const id=uid();next=E.addLoan(next,{id,name:d.name,original:principal,principal,terms:d.terms,paidTerms:0});const workspace=O.workspace(next);workspace.contracts.push({id:uid(),targetId:id,productId:id,kind:'loan',from:today(),firstDue:d.firstDue,terms:d.terms,interest:d.interest,insurance:d.insurance,management:d.management,accountId:d.accountId,originIds:d.originIds,reason:d.reason});workspace.audit.push({id:uid(),key:uid(),date:today(),kind:'refinance',request:{originIds:d.originIds,targetId:id,principal,reason:d.reason}});return O.saveWorkspace(next,workspace,E);});});}
  function reconcile(){const b=state(),products=[...Object.values(b.bank.accounts).filter(a=>!a.hidden).map(a=>[a.id,a.name]),...b.debt.cards.map(c=>[c.id,c.name+' (tarjeta)']),...b.debt.loans.map(l=>[l.id,l.name+' (préstamo)']),...w().receivables.map(l=>[l.id,l.person+' (por cobrar)'])];form('Conciliación financiera',[field('targetId','Cuenta o producto','select','',products),field('date','Fecha de revisión','date',today()),field('actual','Saldo real COP','number',''),field('kind','Causa de la diferencia','select','pending',[['pending','Movimiento pendiente'],['error','Error por revisar'],['charge','Cargo financiero'],['difference','Diferencia real justificada']]),field('reason','Explicación; mínimo 15 caracteres'),field('apply','Tratamiento','select','no',[['no','Solo registrar comparación'],['yes','Aplicar ajuste autorizado al efectivo']])],async d=>{if(d.apply==='yes'&&!confirm('Solo se ajustará una cuenta de dinero propio por diferencia real justificada. Para cargos reales registra el gasto correspondiente. ¿Confirmas?'))return;await commit(s=>O.reconcile(s,request({...d,apply:d.apply==='yes'}),E,MF_BANK));});}
