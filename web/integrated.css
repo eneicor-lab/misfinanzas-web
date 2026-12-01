@@ -131,3 +131,8 @@ header .build-version::before { content: "v"; }
 .native-app .mobile-card-table tbody td::before{content:attr(data-label);flex:0 0 44%;max-width:44%;font-size:.79rem;line-height:1.3;font-weight:700;color:#34516b;text-align:left;overflow-wrap:anywhere;}
 .native-app .mobile-card-table tbody td .actions{justify-content:flex-end;gap:.35rem;}
 .native-app .mobile-card-table tbody td button{max-width:100%;white-space:normal;}
+
+/* Approved desktop sidebar uses matching line icons; mobile bottom navigation is unchanged. */
+html:not(.native-app) #navigation button{display:flex;align-items:center;gap:.75rem;}
+html:not(.native-app) #navigation button svg{width:19px;height:19px;flex:none;stroke-width:1.8;}
+html:not(.native-app) #navigation button[aria-current=page] svg{color:inherit;}
