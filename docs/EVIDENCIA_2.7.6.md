@@ -8,17 +8,17 @@ Esta matriz complementa requirements-276.json. «Evidencia parcial» indica el c
 | AYU-02 | Ayuda y manual | Búsqueda de Coomeva en el Centro de ayuda |
 | AYU-03 | Ayuda y manual | Pendiente de evidencia individual |
 | AYU-04 | Ayuda y manual | Pendiente de evidencia individual |
-| AYU-05 | Ayuda y manual | Pendiente de evidencia individual |
-| AYU-06 | Ayuda y manual | Pendiente de evidencia individual |
-| AYU-07 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-05 | Ayuda y manual | Los 25 temas incluyen procedimientos con pasos. |
+| AYU-06 | Ayuda y manual | Los 25 temas incluyen ejemplos. |
+| AYU-07 | Ayuda y manual | Los 25 temas incluyen preguntas y respuestas. |
 | AYU-08 | Ayuda y manual | Manual HTML descargable desde el navegador |
 | AYU-09 | Ayuda y manual | Contenido de ayuda y manual generado desde la misma fuente versionada |
-| AYU-10 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-10 | Ayuda y manual | Cada tema tiene un identificador único y referencias a requisitos. |
 | AYU-11 | Ayuda y manual | Ayuda web recargada sin conexión. Validación Android específica pendiente. |
 | AYU-12 | Ayuda y manual | Pendiente de evidencia individual |
-| AYU-13 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-13 | Ayuda y manual | Cobertura de módulos sin faltantes y comprobación agrupada de los 25 temas. |
 | AYU-14 | Ayuda y manual | Pendiente de evidencia individual |
-| AYU-15 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-15 | Ayuda y manual | Tema de novedades versionado con referencia AYU-15. |
 | ASI-01 | Asistentes guiados | Pendiente de evidencia individual |
 | ASI-02 | Asistentes guiados | Pendiente de evidencia individual |
 | ASI-03 | Asistentes guiados | Pendiente de evidencia individual |
@@ -37,7 +37,7 @@ Esta matriz complementa requirements-276.json. «Evidencia parcial» indica el c
 | OPE-04 | Operaciones | Descarga Excel y prueba del contenido OOXML y CSV |
 | OPE-05 | Operaciones | Estado sin evidencia muestra «Sin verificar» y evita enlaces a consolas |
 | NOT-01 | Notificaciones Android | Notificación real publicada en emulador API 35 |
-| NOT-02 | Notificaciones Android | Pendiente de evidencia individual |
+| NOT-02 | Notificaciones Android | Revocación y restitución del permiso de Android en emulador 46551263081. |
 | NOT-03 | Notificaciones Android | Pendiente de evidencia individual |
 | NOT-04 | Notificaciones Android | Pendiente de evidencia individual |
 | NOT-05 | Notificaciones Android | Tres acciones y navegación inmutable observadas en la notificación. Acción de lectura y cola cifrada ejercitadas. |
@@ -47,7 +47,7 @@ Esta matriz complementa requirements-276.json. «Evidencia parcial» indica el c
 | NOT-09 | Notificaciones Android | Lectura en ambos sentidos en PostgreSQL/PostgREST aislados. El emulador verificó la cola cifrada aislada, ambos sentidos, reprogramación, resolución y cancelación. Se corrigió además la persistencia de los avisos derivados al actualizar su fuente financiera. Sigue pendiente el recorrido en Android físico con conectividad real. |
 | NOT-10 | Notificaciones Android | Reinicio, reinstalación de la misma APK con firma original y restauración del aviso observados en emulador API 35. Actualización física desde 2.7.5 pendiente. |
 | NOT-11 | Notificaciones Android | Reintentos idempotentes y revisión persistente comprobados en aislado. Retirada nativa y permiso revocado/restablecido comprobados en emulador. |
-| NOT-12 | Notificaciones Android | Pendiente de evidencia individual |
+| NOT-12 | Notificaciones Android | Prueba nativa en emulador 46551263081 con inspección de NotificationManager. |
 
 - [Recorrido web focalizado y servicios aislados](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46547823996)
 - [APK firmada y primera verificación nativa](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46548982299)
@@ -55,6 +55,8 @@ Esta matriz complementa requirements-276.json. «Evidencia parcial» indica el c
 - [Recuperación del respaldo del 30 de noviembre](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46383746825)
 
 ## Financiación y préstamos otorgados
+
+SQL 024 quedó aplicado en MisFinanzas-DEV, rama main. La comprobación posterior confirmó el contrato, validadores de libro y de historial, denegación a anon y permiso a authenticated. No se registraron movimientos productivos. El control aislado [46639537807](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46639537807) pasó el redondeo de cuotas fijas, además de los recorridos financieros de dominio.
 
 [La ejecución aislada 46638825407](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46638825407) verificó un plan de unificación manual después de un abono parcial, con capital remanente de 11.300 COP, compras de origen inactivas y cuentas de efectivo intactas.
 
@@ -65,7 +67,7 @@ El recorrido con Auth/PostgREST aislados [46637372381](https://github.com/eneico
 | Criterios | Verificación y alcance pendiente |
 | --- | --- |
 | FIN-CRE-01–03 y FIN-CRE-08 | La proyección acepta cargos periódicos por producto, tasa EA/EM predeterminada de tarjeta y tasa particular de compra, incluido cero. El caso focalizado verifica que el cargo de manejo se cuenta una vez y mantiene el capital contractual. Prueba local de ajuste de interés identificable por cuota y fecha, preservando los demás vencimientos y el saldo. Queda pendiente validar todas las variantes de cotejo y ajuste. |
-| FIN-CRE-04 y FIN-CRE-10 | El simulador calcula capital constante, cuota fija, cero interés y cuotas manuales con fechas y conversión EA/EM. Las condiciones contractuales de préstamos recibidos y compras de tarjeta ofrecen estos métodos. Las proyecciones preservan el saldo de capital real tras abonos. La migración 024 habilita el capital real y conserva el recorrido histórico. Queda pendiente su instalación productiva y la aceptación de las variantes de fecha, ajustes individuales y cartera otorgada. |
+| FIN-CRE-04 y FIN-CRE-10 | El simulador calcula capital constante, cuota fija, cero interés y cuotas manuales con fechas y conversión EA/EM. Las condiciones contractuales de préstamos recibidos y compras de tarjeta ofrecen estos métodos. Las proyecciones preservan el saldo de capital real tras abonos. La migración 024 habilita el capital real y conserva el recorrido histórico. La instalación productiva quedó confirmada. Queda la aceptación de las variantes de fecha, ajustes individuales y cartera otorgada. |
 | FIN-CRE-05–07 y FIN-CRE-09 | Hay condiciones futuras, consolidación sin movimiento de efectivo y proyecciones con evidencia focalizada. Se añadió el vínculo explícito de abonos con una cuota y el cotejo acumulado de importes estimados y efectivamente pagados con cargos reales separados. Pendiente la validación integral de modalidades en contratos, ajustes por cuota y conciliación de todas las variantes. |
 | FIN-PRE-01–10 | Desembolso, cobros parciales, discriminación de capital/interés y vigencias futuras probados en aislado. Alta vinculada al catálogo y planes con periodicidad configurable y pausa inicial. Pendiente verificación integral de amortización contractual y asignación de todos los tipos de cobro por cuota. |
 | FIN-PRE-11–13 | La baja total por pérdida y su efecto patrimonial sin salida de efectivo tienen evidencia local. El formulario identifica el motivo, la categoría patrimonial y el efecto de la baja al confirmar. Pendiente validar el recálculo exacto de cuotas tras cada tipo de condonación parcial. |
