@@ -66,7 +66,16 @@ test('password visibility and logout from the lock screen on both platforms',asy
   await expect(page.locator('#pageTitle')).toHaveText('Centro de ayuda');
   await shortcuts.getByRole('button',{name:'Configuración'}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Preferencias');
-  await page.locator('#navigation').getByRole('button',{name:'Inicio',exact:true}).click();
+  const sidebar=page.getByRole('navigation',{name:'Navegación principal'});
+  await expect(sidebar.getByRole('button',{name:'Beneficiarios',exact:true})).toBeVisible();
+  await expect(sidebar.getByRole('button',{name:'Categorías',exact:true})).toBeVisible();
+  await expect(sidebar.getByRole('button',{name:'Metas y reservas',exact:true})).toBeVisible();
+  await expect(sidebar.getByRole('button',{name:'Reportes',exact:true})).toBeVisible();
+  await sidebar.getByRole('button',{name:'Categorías',exact:true}).click();
+  await expect(page.locator('#pageTitle')).toHaveText('Categorías');
+  await sidebar.getByRole('button',{name:'Beneficiarios',exact:true}).click();
+  await expect(page.locator('#pageTitle')).toHaveText('Beneficiarios');
+  await sidebar.getByRole('button',{name:'Inicio',exact:true}).click();
  }
  if(android){
   const nav=page.getByRole('navigation',{name:'Navegación principal'});
