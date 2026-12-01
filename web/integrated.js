@@ -94,8 +94,49 @@ function addLoan(){form('Nuevo préstamo',[field('name','Nombre'),field('origina
 function creditDates(card){const prefs=read('preferences'),dates=prefs.creditDates?.[card.id]||{};form('Fechas de corte y pago',[{...field('cutDay','Día de corte','number',dates.cutDay||15),min:1,max:31},{...field('payDay','Día de pago','number',dates.payDay||5),min:1,max:31}],d=>save('preferences',{...prefs,creditDates:{...(prefs.creditDates||{}),[card.id]:d}}));}
 function unifyCard(card){const origins=card.purchases.filter(p=>p.active&&MF49_LEDGER.outstanding(p)>0);if(!origins.length)throw Error('No hay saldos pendientes para unificar');form('Unificar saldo de tarjeta',[field('amount','Capital del acuerdo COP','number',MF49_LEDGER.cardBalance(card)),{...field('terms','Cuotas del acuerdo','number',12),min:1},field('reason','Motivo detallado del acuerdo')],async d=>{if(d.reason.trim().length<15)throw Error('Explica el acuerdo en al menos 15 caracteres');if(!confirm('Se conservarán las compras y el acuerdo en el historial. No se descontará efectivo. ¿Confirmas?'))return;const id=uid();await commit(s=>E.postDebt(s,{...d,id,key:id,date:today(),kind:'card_unify',cardId:card.id,purchaseId:uid(),originIds:origins.map(p=>p.id),confirmed:true}).state);});}
 function purchase(card){form('Compra con tarjeta',[field('name','Concepto'),field('date','Fecha','date',today()),field('amount','Importe COP','number',''),{...field('terms','Número de cuotas','number',1),min:1},{...field('paid','Cuotas ya pagadas','number',0),min:0},field('category','Categoría')],d=>commit(s=>{const id=uid();return E.postDebt(s,{...d,id,key:id,kind:'card_purchase',cardId:card.id,purchaseId:uid()}).state;}));}
-function payDebt(product,kind){const card=kind==='card_payment';const fields=[field('accountId','Cuenta de pago','select','',accountOptions()),field('date','Fecha','date',today()),...(card?[field('purchaseId','Compra','select','',product.purchases.filter(p=>p.active&&p.paid<p.terms).map(p=>[p.id,p.name+' · '+(p.terms-p.paid)+' cuotas'])),{...field('paidTerms','Cuotas pagadas al terminar este pago','number',(product.purchases.find(p=>p.active&&p.paid<p.terms)?.paid||0)+1),min:0}]:[field('capital','Capital COP','number',''),{...field('paidTerms','Cuotas pagadas al terminar este pago','number',Math.min(product.paidTerms+1,product.terms)),min:product.paidTerms,max:product.terms}]),field('interest','Intereses COP','number',0),field('fees','Otros cargos COP','number',0),field('reason','Concepto del pago')];
- form(card?'Pago de tarjeta':'Pago de préstamo',fields,async d=>{const id=uid(),p={...d,id,key:id,kind,confirmed:true};if(card){const item=product.purchases.find(x=>x.id===d.purchaseId);if(!item)throw Error('Selecciona una compra pendiente');const paidTerms=d.paidTerms;if(!Number.isSafeInteger(paidTerms)||paidTerms<item.paid||paidTerms>item.terms)throw Error("Revisa el total de cuotas pagadas");p.capital=MF49_LEDGER.outstanding(item)-(item.amount-MF_SAFETY.allocated(item.amount,paidTerms,item.terms));p.cardId=product.id;p.allocations=[{purchaseId:item.id,paidTerms,capital:p.capital}];}else{p.loanId=product.id;p.settlement=d.capital===product.principal;}p.amount=p.capital+d.interest+d.fees;if(!confirm('Se descontará '+money(p.amount)+' una sola vez de la cuenta seleccionada. ¿Confirmas?'))return;await commit(s=>E.postDebt(s,p).state);});}
+function payDebt(product,kind){
+ const card=kind==='card_payment';
+ const fields=[field('accountId','Cuenta de pago','select','',accountOptions()),field('date','Fecha real','date',today()),
+  {...field('dueDate','Vencimiento de la cuota que cubre este abono (opcional)','date',''),required:false},
+  ...(card?[field('purchaseId','Compra','select','',product.purchases.filter(p=>p.active&&p.paid<p.terms)
+   .map(p=>[p.id,p.name+' · '+(p.terms-p.paid)+' cuotas'])),
+   {...field('paidTerms','Cuotas pagadas al terminar este pago','number',(product.purchases.find(p=>p.active&&p.paid<p.terms)?.paid||0)+1),min:0}]:
+   [field('capital','Capital COP','number',''),
+    {...field('paidTerms','Cuotas pagadas al terminar este pago','number',Math.min(product.paidTerms+1,product.terms)),
+     min:product.paidTerms,max:product.terms}]),
+  field('interest','Intereses COP','number',0),
+  field('insurance','Seguro COP','number',0),field('management','Cuota de manejo COP','number',0),
+  field('fees','Otros cargos COP','number',0),field('reason','Concepto del pago')];
+ form(card?'Pago de tarjeta':'Pago de préstamo',fields,async data=>{
+  const {insurance,management,fees:other,...payment}=data;
+  const id=uid();
+  const p={...payment,id,key:id,kind,confirmed:true,fees:insurance+management+other,
+   feeDetails:{insurance,management,other}};
+  if(card){
+   const item=product.purchases.find(x=>x.id===data.purchaseId);
+   if(!item)throw Error('Selecciona una compra pendiente');
+   const paidTerms=data.paidTerms;
+   if(!Number.isSafeInteger(paidTerms)||paidTerms<item.paid||paidTerms>item.terms)throw Error('Revisa el total de cuotas pagadas');
+   p.capital=MF49_LEDGER.outstanding(item)-(item.amount-MF_SAFETY.allocated(item.amount,paidTerms,item.terms));
+   p.cardId=product.id;p.allocations=[{purchaseId:item.id,paidTerms,capital:p.capital}];
+  }else{
+   p.loanId=product.id;p.settlement=data.capital===product.principal;
+  }
+  p.amount=p.capital+p.interest+p.fees;
+  if(p.dueDate){
+   const book=state();
+   const prior=book.debt.entries.find(entry=>(entry.cardId||entry.loanId)===product.id&&entry.dueDate===p.dueDate&&entry.forecast);
+   const currentMonth=today().slice(0,8)+'01';
+   const row=prior||p.dueDate<currentMonth?null:opsUI().calendarRows(currentMonth,p.dueDate)
+    .find(entry=>entry.recordId===product.id&&entry.date===p.dueDate&&entry.type==='expense');
+   if(prior)p.forecast=prior.forecast;
+   else if(row)p.forecast={capital:row.capital,interest:row.interest,charges:row.charges,total:row.amount};
+  }
+  if(!confirm('Se descontará '+money(p.amount)+' una sola vez de la cuenta seleccionada. ¿Confirmas?'))return;
+  await commit(book=>E.postDebt(book,p).state);
+ });
+}
+
 function addSchedule(existing){form(existing?'Editar programación':'Nueva obligación o suscripción',[
  field('name','Nombre','text',existing?.name||''),field('kind','Clase','select',existing?.kind||'obligation',[['obligation','Obligación'],['subscription','Suscripción']]),field('amount','Importe COP','number',existing?.amount||''),field('accountId','Cuenta de origen de la obligación','select',existing?.accountId||defaultAccount('expense'),accountOptions()),field('date','Primer vencimiento','date',existing?.date||today()),field('type','Periodicidad','select',existing?.type||'monthly',[['once','Única'],['daily','Diaria'],['weekly','Semanal'],['monthly','Mensual'],['bimonthly','Bimestral'],['quarterly','Trimestral'],['semiannual','Semestral'],['yearly','Anual'],['custom','Personalizada']]),field('unit','Unidad personalizada','select',existing?.unit||'month',[['day','Días'],['week','Semanas'],['month','Meses'],['year','Años']]),{...field('every','Intervalo personalizado','number',existing?.every||1),min:1,max:120},{...field('effectiveFrom','Vigencia de los cambios de conceptos','date',existing?new Date(Date.parse(today()+'T12:00:00Z')+86400000).toISOString().slice(0,10):today()),required:!!existing},{...field('endDate','Fecha final opcional','date',existing?.endDate||''),required:false},{...field('parts','Conceptos: concepto | categoría | subcategoría | importe (una línea por concepto)','textarea',existing?.parts?.map(p=>[p.name,p.category||'Sin categoría',p.subcategory||'',p.amount].join(' | ')).join('\n')||''),required:false}
  ],d=>{const r={...existing,...d,id:existing?.id||uid()};r.parts=MF_OBLIGATION_PARTS.parse(d.parts||'',r.amount,uid(),existing?.parts||[]);MF_SCHEDULE_ENGINE.fromReminder(r);if(!Number.isSafeInteger(r.amount)||r.amount<=0)throw Error('Importe inválido');const previous=existing?.versions?.length?clone(existing.versions):existing?[{id:uid(),from:existing.date,total:existing.amount,parts:clone(existing.parts||[])}]:[];if(existing){if(existing.date!==d.date||existing.type!==d.type){if(state().bank.events.some(e=>e.obligationId===r.id))throw Error('Con pagos históricos, conserva el calendario; cancela hacia futuro y crea otra programación.');}const changed=existing.amount!==r.amount||!MF_OBLIGATION_PARTS.sameParts(existing.parts||[],r.parts);if(changed){if(d.effectiveFrom<=today())throw Error('Las nuevas tarifas se aplican a partir de una fecha futura, conservando los vencimientos históricos');if(previous.some(v=>v.from===d.effectiveFrom))throw Error('Ya existe una vigencia en esa fecha');previous.push({id:uid(),from:d.effectiveFrom,total:r.amount,parts:clone(r.parts)});}r.versions=previous;}else r.versions=[{id:uid(),from:r.date,total:r.amount,parts:clone(r.parts)}];delete r.effectiveFrom;const records=read('reminders'),i=records.findIndex(x=>x.id===r.id);if(i<0)records.push(r);else records[i]=r;save('reminders',records);});}

@@ -243,25 +243,27 @@ for (const card of book.debt.cards) {
             const lastDay = new Date(Number(first.slice(0, 4)), Number(first.slice(5, 7)), 0).getDate();
             const date = first.slice(0, 8) + String(Math.min(day, lastDay)).padStart(2, '0');
             const product = contractOn(w.contracts, card.id, date);
-            let amount = 0;
+            let capital = 0, interest = 0, charges = 0;
             if (type === 'card_payment') {
                 for (const purchase of card.purchases.filter(p => p.active && p.paid + index < p.terms)) {
                     const paidBefore = root.MF_SAFETY.allocated(purchase.amount, purchase.paid + index, purchase.terms);
                     const paidAfter = root.MF_SAFETY.allocated(purchase.amount, purchase.paid + index + 1, purchase.terms);
                     const individual = contractOn(w.contracts, purchase.id, date);
-                    const interest = individual?.interestBasis === 'inherit' || !individual
+                    const rateContract = individual?.interestBasis === 'inherit' || !individual
                         ? (product?.interestBasis === 'effective' ? product : null)
                         : individual;
-                    amount += paidAfter - paidBefore + contractInterest(interest, purchase.amount - paidBefore);
-                    amount += chargeForDate(individual, date, false);
+                    capital += paidAfter - paidBefore;
+                    interest += contractInterest(rateContract, purchase.amount - paidBefore);
+                    charges += chargeForDate(individual, date, false);
                 }
-                if (product?.interestBasis !== 'effective') amount += product?.interest || 0;
-                amount += chargeForDate(product, date);
-                if (!amount) continue;
+                if (product?.interestBasis !== 'effective') interest += product?.interest || 0;
+                charges += chargeForDate(product, date);
+                if (!capital && !interest && !charges) continue;
             }
             add({id:type+':'+card.id+':'+date,recordId:card.id,date,
                 name:(type==='cut'?'Corte: ':'Pago tarjeta: ')+card.name,type:type==='cut'?'cut':'expense',
-                amount,from:product?.accountId||null,estimated:true,module:'credit'});
+                capital,interest,charges,amount:capital+interest+charges,from:product?.accountId||null,
+                estimated:true,module:'credit'});
         }
     }
 }
@@ -284,9 +286,10 @@ for (const loan of book.debt.loans.filter(row => !row.closed)) {
         for (const row of plan.rows) {
             if (versions[index + 1] && row.date >= versions[index + 1].from) break;
             remaining -= row.capital;
+            const charges = chargeForDate(contract,row.date);
             add({id:'loan:'+loan.id+':'+row.date,recordId:loan.id,date:row.date,name:'Cuota: '+loan.name,
-                type:'expense',amount:row.capital+row.interest+chargeForDate(contract,row.date),
-                from:contract.accountId||null,estimated:true,module:'credit'});
+                type:'expense',capital:row.capital,interest:row.interest,charges,
+                amount:row.capital+row.interest+charges,from:contract.accountId||null,estimated:true,module:'credit'});
         }
     }
 }

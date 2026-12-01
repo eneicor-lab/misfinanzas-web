@@ -68,5 +68,6 @@ cards=O.saveWorkspace(cards,cardTerms,E);
 const cardForecast=O.calendar({book:cards,reminders:[],preferences:{creditDates:{card:{cutDay:6,payDay:15}}},
  from:'2030-01-01',to:'2030-03-31'}).filter(row=>row.id.startsWith('card_payment:'));
 assert.deepEqual(cardForecast.map(row=>row.amount),[6820,6080,6740]);
+assert.deepEqual(cardForecast.map(row=>[row.capital,row.interest,row.charges]),[[6000,120,700],[6000,80,0],[6000,40,700]]);
 console.log('PASS card default rate, particular zero rate and bimonthly product fee charged once across two purchases');
 if(process.env.OPS_SNAPSHOT)fs.writeFileSync(process.env.OPS_SNAPSHOT,JSON.stringify(s));
