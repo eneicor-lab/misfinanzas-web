@@ -92,7 +92,36 @@ function adjustAccount(id){const s=state(),effective=s.bank.accounts[id].opening
 function addCard(){form('Nueva tarjeta',[field('name','Nombre'),field('limit','Cupo COP','number',''),{...field('cutDay','Día de corte','number',15),min:1,max:31},{...field('payDay','Día de pago','number',5),min:1,max:31}],async d=>{const id=uid();await commit(s=>E.addCard(s,{id,name:d.name,limit:d.limit}));const prefs=read('preferences');prefs.creditDates={...(prefs.creditDates||{}),[id]:{cutDay:d.cutDay,payDay:d.payDay}};try{save('preferences',prefs);}catch{return 'La tarjeta quedó creada. No la repitas; configura sus fechas desde Corte y pago.';}});}
 function addLoan(){form('Nuevo préstamo',[field('name','Nombre'),field('original','Capital original COP','number',''),field('principal','Capital pendiente COP','number',''),{...field('terms','Cuotas totales','number',12),min:1},{...field('paidTerms','Cuotas pagadas','number',0),min:0},field('funding','Tratamiento del dinero','select','existing',[['existing','Registrar deuda existente; no mover dinero'],['new','Préstamo nuevo; recibir capital en cuenta']]),{...field('accountId','Cuenta de desembolso o pago previsto','select','',[['','Sin asignar'],...accountOptions()]),required:false},{...field('firstDue','Próximo pago previsto','date',''),required:false},field('interest','Interés por cuota COP','number',0),field('insurance','Seguro por cuota COP','number',0),field('management','Otros cargos por cuota COP','number',0),...opsUI().amortizationFields()],d=>commit(s=>{const id=uid();let next=E.addLoan(s,{id,name:d.name,original:d.original,principal:d.principal,terms:d.terms,paidTerms:d.paidTerms});if(d.funding==='new'){if(!d.accountId||d.principal!==d.original||d.paidTerms!==0)throw Error('Un desembolso nuevo requiere cuenta, capital completo y cero cuotas pagadas');const cash=uid();next=E.postBank(next,{id:cash,key:cash,date:today(),type:'income',to:d.accountId,amount:d.original,concept:('Desembolso: '+d.name).slice(0,100),financialClass:'financing_principal',loanId:id}).state;}if(!d.firstDue&&(d.method!=='constant'||Number(d.rate)))throw Error('Indica el vencimiento de la primera cuota del plan');if(d.firstDue&&d.principal){const terms=Math.max(1,d.terms-d.paidTerms),contract=MF_OPERATIONS.receivableFinancing(d,d.principal,terms);const w=MF_OPERATIONS.workspace(next);w.contracts.push({id:uid(),targetId:id,productId:id,kind:'loan',from:today(),firstDue:d.firstDue,terms,method:contract.method,rate:contract.rate,unit:contract.unit,manual:d.manual,manualRows:contract.method==='manual'?contract.planRows:null,interestBasis:contract.rate&&Number(String(contract.rate).replace(',','.'))?'effective':'fixed-cop',paidTermsAtChange:d.paidTerms,principalAtChange:d.principal,accountId:d.accountId||null,interest:d.interest,insurance:d.insurance,management:d.management});next=MF_OPERATIONS.saveWorkspace(next,w,E);}return next;}));}
 function creditDates(card){const prefs=read('preferences'),dates=prefs.creditDates?.[card.id]||{};form('Fechas de corte y pago',[{...field('cutDay','Día de corte','number',dates.cutDay||15),min:1,max:31},{...field('payDay','Día de pago','number',dates.payDay||5),min:1,max:31}],d=>save('preferences',{...prefs,creditDates:{...(prefs.creditDates||{}),[card.id]:d}}));}
-function unifyCard(card){const origins=card.purchases.filter(p=>p.active&&MF49_LEDGER.outstanding(p)>0);if(!origins.length)throw Error('No hay saldos pendientes para unificar');form('Unificar saldo de tarjeta',[field('amount','Capital del acuerdo COP','number',MF49_LEDGER.cardBalance(card)),{...field('terms','Cuotas del acuerdo','number',12),min:1},field('reason','Motivo detallado del acuerdo')],async d=>{if(d.reason.trim().length<15)throw Error('Explica el acuerdo en al menos 15 caracteres');if(!confirm('Se conservarán las compras y el acuerdo en el historial. No se descontará efectivo. ¿Confirmas?'))return;const id=uid();await commit(s=>E.postDebt(s,{...d,id,key:id,date:today(),kind:'card_unify',cardId:card.id,purchaseId:uid(),originIds:origins.map(p=>p.id),confirmed:true}).state);});}
+function unifyCard(card){
+ const origins=card.purchases.filter(p=>p.active&&MF49_LEDGER.outstanding(p)>0);
+ if(!origins.length)throw Error('No hay saldos pendientes para unificar');
+ form('Unificar saldo de tarjeta',[field('amount','Capital del acuerdo COP','number',MF49_LEDGER.cardBalance(card)),
+  {...field('terms','Cuotas del acuerdo','number',12),min:1,max:600},...opsUI().amortizationFields(),
+  field('useCardRate','Interés del acuerdo','select','yes',[['yes','Usar tasa de la tarjeta'],['no','Usar tasa del acuerdo']]),
+  field('reason','Motivo detallado del acuerdo')],async data=>{
+  const {method,rate,unit,manual,useCardRate,...record}=data;
+  if(record.reason.trim().length<15)throw Error('Explica el acuerdo en al menos 15 caracteres');
+  if(!confirm('Se conservarán las compras y el acuerdo en el historial. No se descontará efectivo. ¿Confirmas?'))return;
+  const id=uid(),purchaseId=uid(),date=today();
+  await commit(book=>{
+   const next=E.postDebt(book,{...record,id,key:id,date,kind:'card_unify',cardId:card.id,purchaseId,
+    originIds:origins.map(item=>item.id),confirmed:true}).state;
+   return initializeCardTerms(next,card.id,purchaseId,date,record.amount,record.terms,0,{method,rate,unit,manual,useCardRate});
+  });
+ });
+}
+
+function initializeCardTerms(book,cardId,purchaseId,date,amount,terms,paid,{method,rate,unit,manual,useCardRate}){
+ const remaining=amount-MF_SAFETY.allocated(amount,paid,terms);
+ if(!remaining||method==='constant'&&useCardRate==='yes')return book;
+ const contract=MF_OPERATIONS.receivableFinancing({method,rate:useCardRate==='yes'?0:rate,unit,manual},remaining,terms-paid);
+ const workspace=MF_OPERATIONS.workspace(book);
+ workspace.contracts.push({id:uid(),targetId:purchaseId,productId:cardId,kind:'purchase',from:date,firstDue:date,
+  method,rate:contract.rate,unit:contract.unit,manual,manualRows:method==='manual'?contract.planRows:null,
+  interestBasis:useCardRate==='yes'?'inherit':'effective',paidTermsAtChange:paid,principalAtChange:remaining});
+ return MF_OPERATIONS.saveWorkspace(book,workspace,E);
+}
+
 function purchase(card){
  form('Compra con tarjeta',[field('name','Concepto'),field('date','Fecha','date',today()),
   field('amount','Importe COP','number',''),{...field('terms','Número de cuotas','number',1),min:1,max:600},
@@ -103,15 +132,7 @@ function purchase(card){
   const {method,rate,unit,manual,useCardRate,...record}=data;
   const id=uid(),purchaseId=uid();
   const next=E.postDebt(book,{...record,id,key:id,kind:'card_purchase',cardId:card.id,purchaseId}).state;
-  const remaining=data.amount-MF_SAFETY.allocated(data.amount,data.paid,data.terms);
-  if(!remaining||method==='constant'&&useCardRate==='yes')return next;
-  const contract=MF_OPERATIONS.receivableFinancing({method,rate:useCardRate==='yes'?0:rate,unit,manual},
-   remaining,data.terms-data.paid);
-  const workspace=MF_OPERATIONS.workspace(next);
-  workspace.contracts.push({id:uid(),targetId:purchaseId,productId:card.id,kind:'purchase',from:data.date,firstDue:data.date,
-   method,rate:contract.rate,unit:contract.unit,manual,manualRows:method==='manual'?contract.planRows:null,
-   interestBasis:useCardRate==='yes'?'inherit':'effective',paidTermsAtChange:data.paid,principalAtChange:remaining});
-  return MF_OPERATIONS.saveWorkspace(next,workspace,E);
+  return initializeCardTerms(next,card.id,purchaseId,data.date,data.amount,data.terms,data.paid,{method,rate,unit,manual,useCardRate});
  }));
 }
 

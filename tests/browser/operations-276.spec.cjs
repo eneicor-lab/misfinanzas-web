@@ -74,6 +74,20 @@ test('276 integrated changed flows: helpers, financing, planning, exports, recov
  await fill('interest',100);await fill('reason','Abono parcial de tarjeta sintética');await save();
  const actual=await page.evaluate(()=>MF_APP_STORE.read().state.debt.cards.find(item=>item.name==='Tarjeta de prueba 276').purchases[0]);
  expect(actual.principalPaid).toBe(700);expect(actual.paid).toBe(0);
+ const cashBefore=await page.evaluate(()=>Object.keys(MF_APP_STORE.read().state.bank.accounts)
+  .map(id=>MF_BANK.balance(MF_APP_STORE.read().state.bank,id)));
+ await card.getByRole('button',{name:'Unificar saldo',exact:true}).click();
+ await fill('terms',3);await page.locator('#field-method').selectOption('manual');
+ await fill('manual','1000, 80\n3000, 30\n7300, 0');
+ await fill('reason','Acuerdo documentado sobre el capital pendiente');await save();
+ const unified=await page.evaluate(()=>{
+  const book=MF_APP_STORE.read().state,item=book.debt.cards.find(card=>card.name==='Tarjeta de prueba 276');
+  const active=item.purchases.find(purchase=>purchase.active);
+  return {cash:Object.keys(book.bank.accounts).map(id=>MF_BANK.balance(book.bank,id)),originalActive:item.purchases[0].active,
+    balance:MF49_LEDGER.cardBalance(item),method:book.bank.workspace.contracts.find(row=>row.targetId===active.id).method};
+ });
+ expect(unified).toEqual({cash:cashBefore,originalActive:false,balance:11300,method:'manual'});
+
 
 
  }else{await page.evaluate(async()=>{const row=await MF_BOOK_SESSION.get('book'),bank=structuredClone(row.payload.bank);bank.accounts['ops276-fixture']={id:'ops276-fixture',name:'Cuenta operaciones276',kind:'asset',subtype:'bank',opening:2000000};const next=MF_APP_ENGINE.replaceBank(row.payload,bank);await MF_BOOK_SESSION.put('book',row.revision,next);window.dispatchEvent(new Event('online'));});await click('Cuentas');await expect(page.locator('#content')).toContainText('Cuenta operaciones276');await menu('Respaldos');const event=page.waitForEvent('download');await click('Descargar copia cifrada');backupPath=test.info().outputPath('personal-before.json');await(await event).saveAs(backupPath);}
