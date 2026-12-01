@@ -6,6 +6,16 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
  function calendarRows(from,to){return O.calendar({book:state(),reminders:read('reminders'),preferences:read('preferences'),from,to,agenda:C.agendaRows({from,to})});}
  const paymentFrequencies=[['weekly','Semanal'],['monthly','Mensual'],['bimonthly','Bimestral'],
   ['quarterly','Trimestral'],['semiannual','Semestral'],['yearly','Anual']];
+ function amortizationFields(current={}) {
+  return [
+   field('method','Método de amortización','select',current.method||'constant',[
+    ['constant','Capital constante'],['fixed','Cuota fija'],['zero','Sin intereses'],['manual','Cuotas manuales']
+   ]),
+   field('rate','Tasa efectiva contractual (%)','text',String(current.rate||0)),
+   field('unit','Unidad de tasa','select',current.unit||'EM',[['EM','Efectiva mensual'],['EA','Efectiva anual']]),
+   {...field('manual','Capital, interés en COP, una línea por cuota manual','textarea',current.manual||''),required:false,maxLength:20000}
+  ];
+ }
  function grant() {
   const people=read('catalogs').people.filter(person=>person.active!==false);
   form('Préstamo otorgado',[
@@ -18,11 +28,13 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
    field('frequency','Periodicidad','select','monthly',paymentFrequencies),
    field('firstDue','Primer cobro','date',today()),
    field('interest','Interés por cuota COP; puede ser cero','number',0),
+   ...amortizationFields(),
    field('notificationsEnabled','Recordatorios','select','yes',[['yes','Activados'],['no','Pausados']]),
    {...field('observations','Observaciones','textarea',''),required:false}
   ],async data=>{
    if(data.firstDue<data.date)throw Error('El primer cobro no puede preceder a la entrega');
    if(!confirm('Se registrará la salida real del capital y una cuenta por cobrar. ¿Confirmas?'))return;
+   O.receivableFinancing(data,data.amount,data.terms,data.frequency);
    const person=C.ensureBeneficiary(data.person);
    await commit(book=>O.lend(book,request({...data,person:person.name,personId:person.id,
     notificationsEnabled:data.notificationsEnabled==='yes'}),E,MF_BANK));
@@ -78,6 +90,7 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
    {...field('terms','Cuotas futuras','number',current.terms),min:1,max:600},
    field('frequency','Periodicidad futura','select',current.frequency||loan.frequency||'monthly',paymentFrequencies),
    field('interestPerInstallment','Interés por cuota COP','number',current.interestPerInstallment||0),
+   ...amortizationFields(current),
    field('collectionAccount','Cuenta de cobro','select',current.collectionAccount||loan.accountId,accountOptions()),
    field('kind','Tipo de cambio','select','terms',[
     ['terms','Cambio de condiciones'],['agreement','Acuerdo de pago o refinanciación']
@@ -98,7 +111,7 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
     target.versions??=[];
     if(target.versions.some(version=>version.from===data.from))
      throw Error('Ya existe una revisión para esa fecha de vigencia');
-    const version={...data,agreementTarget,id:uid(),principalAtChange:principal};
+    const version={...data,...O.receivableFinancing(data,principal,data.terms,data.frequency),agreementTarget,id:uid(),principalAtChange:principal};
     target.versions.push(version);
     next.audit.push({id:uid(),key:uid(),date:today(),kind:'receivable-terms',request:{loanId:loan.id,...version}});
    });
@@ -328,7 +341,7 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
  }else if(view==='exports'){target.append(el('p','Exportación financiera para análisis. No equivale a un respaldo integral. Los archivos contienen datos privados; guárdalos de forma segura.'),select('Información',exportType,[['movements','Movimientos'],['balances','Saldos'],['obligations','Obligaciones'],['credit','Tarjetas y préstamos'],['planning','Presupuestos'],['indicators','Indicadores'],['forecast','Proyecciones'],['all','Todas las hojas']],v=>{exportType=v;if(v==='credit'){exportAccount='';exportPeriod='';}if(!['movements','indicators','all'].includes(v)){exportCategory='';exportPerson='';}render();}),select('Cuenta',exportAccount,[['','Todas las visibles'],...accountOptions()],v=>{exportAccount=v;render();}),select('Tipo de movimiento',exportKind,[['all','Todos'],['income','Ingreso'],['expense','Gasto'],['transfer','Transferencia']],v=>{exportKind=v;render();}));const month=el('input');month.type='month';month.value=exportPeriod;month.disabled=['balances','credit'].includes(exportType);month.setAttribute('aria-label','Mes de exportación; vacío para todo');month.onchange=()=>{exportPeriod=month.value;};const category=el('input');category.placeholder='Categoría exacta (opcional)';category.setAttribute('aria-label','Categoría de exportación');category.value=exportCategory;category.disabled=!['movements','indicators','all'].includes(exportType);category.oninput=()=>exportCategory=category.value;const person=el('input');person.placeholder='Beneficiario exacto (opcional)';person.setAttribute('aria-label','Beneficiario de exportación');person.value=exportPerson;person.disabled=!['movements','indicators','all'].includes(exportType);person.oninput=()=>exportPerson=person.value;target.append(month,category,person,actions(button('Descargar Excel',()=>download('xlsx')),button('Descargar CSV',()=>download('csv'),'secondary')));
  }else if(view==='setup'){setup(target);
  }else return false;return true;}
- return{renderPage,renderExtra,template,grant,collect,reconcile,creditTerms,calendarRows,summaryMonth,exportSheets,update};
+ return{renderPage,renderExtra,template,grant,collect,reconcile,creditTerms,amortizationFields,calendarRows,summaryMonth,exportSheets,update};
 }
 root.MF_OPERATIONS_UI={create};
 })(window);

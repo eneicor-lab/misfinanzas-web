@@ -62,6 +62,19 @@ test('276 integrated changed flows: helpers, financing, planning, exports, recov
  const posted=await page.evaluate(()=>MF_APP_STORE.read().state.debt.entries.filter(row=>row.kind==='loan_payment').at(-1));
  expect(posted.amount).toBe(12000);expect(posted.feeDetails).toEqual({insurance:500,management:200,other:100});
  expect(posted.forecast.capital).toBe(58333);expect(posted.dueDate).toBe(dueDate);
+ await click('Nueva tarjeta');await fill('name','Tarjeta de prueba 276');await fill('limit',200000);await save();
+ const card=page.locator('section.card').filter({has:page.getByRole('heading',{name:'Tarjeta de prueba 276',exact:true})});
+ await card.getByRole('button',{name:'Compra',exact:true}).click();
+ await fill('name','Compra manual 276');await fill('amount',12000);await fill('terms',3);
+ await page.locator('#field-method').selectOption('manual');
+ await fill('manual','2000, 100\n4000, 50\n6000, 0');
+ await page.locator('#field-category').selectOption({index:0});await save();
+ await card.getByRole('button',{name:'Pagar cuota',exact:true}).click();
+ await choose('#field-accountId','Cuenta operaciones276');await fill('paidTerms',0);await fill('actualCapital',700);
+ await fill('interest',100);await fill('reason','Abono parcial de tarjeta sintética');await save();
+ const actual=await page.evaluate(()=>MF_APP_STORE.read().state.debt.cards.find(item=>item.name==='Tarjeta de prueba 276').purchases[0]);
+ expect(actual.principalPaid).toBe(700);expect(actual.paid).toBe(0);
+
 
  }else{await page.evaluate(async()=>{const row=await MF_BOOK_SESSION.get('book'),bank=structuredClone(row.payload.bank);bank.accounts['ops276-fixture']={id:'ops276-fixture',name:'Cuenta operaciones276',kind:'asset',subtype:'bank',opening:2000000};const next=MF_APP_ENGINE.replaceBank(row.payload,bank);await MF_BOOK_SESSION.put('book',row.revision,next);window.dispatchEvent(new Event('online'));});await click('Cuentas');await expect(page.locator('#content')).toContainText('Cuenta operaciones276');await menu('Respaldos');const event=page.waitForEvent('download');await click('Descargar copia cifrada');backupPath=test.info().outputPath('personal-before.json');await(await event).saveAs(backupPath);}
  await click('Movimientos');await click('Ingreso');await fill('amount',1000);await fill('concept','Operación reutilizable276');await choose('#field-to','Cuenta operaciones276');await save();const reusable=page.getByRole('row').filter({hasText:'Operación reutilizable276'});await reusable.getByRole('button',{name:'Guardar plantilla',exact:true}).click();await fill('name','Plantilla276');await save();await reusable.getByRole('button',{name:'Duplicar',exact:true}).click();await expect(page.locator('#field-amount')).toHaveValue('1000');await fill('concept','Duplicación revisada276');await save();await menu('Buscar información');await page.getByRole('searchbox',{name:'Búsqueda global'}).fill('Duplicación revisada276');await expect(page.locator('#content')).toContainText('Duplicación revisada276');await click('Consultar');await expect(page.locator('.context-help')).toContainText('Duplicación revisada276');await click('Cerrar');

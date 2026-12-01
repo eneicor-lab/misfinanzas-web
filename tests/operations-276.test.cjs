@@ -97,6 +97,15 @@ const adjusted=O.calendar({book:adjustedBook,reminders:[],preferences:{creditDat
 assert.deepEqual(adjusted.map(row=>[row.capital,row.interest]),[[4000,99],[5500,125],[7000,0]]);
 assert.equal(MF49_LEDGER.cardBalance(adjustedBook.debt.cards[0]),16500);
 console.log('PASS installment adjustment applies only on the selected due date and preserves debt');
+const granted=O.lend(pastBook,{...lend,date:'2020-01-01',firstDue:'2020-01-02',
+ frequency:'weekly',method:'manual',manual:'100000, 700\n200000, 400\n600000, 0'},E,MF_BANK);
+const collected=O.collect(granted,{id:'manual-collection',key:'manual-collection',date:'2020-01-02',
+ dueDate:'2020-01-02',loanId:'loan',accountId:'cash',principal:20000,interest:600},E,MF_BANK);
+const receivableRows=O.calendar({book:collected,reminders:[],preferences:{},from:'2020-01-01',to:'2020-01-31'});
+assert.deepEqual(receivableRows.map(row=>[row.date,row.capital,row.interest]),
+ [['2020-01-02',80000,100],['2020-01-09',200000,400],['2020-01-16',600000,0]]);
+assert.equal(O.pending(O.workspace(collected),'loan'),880000);
+console.log('PASS granted manual weekly plan, apportioned actual receipt and remaining interest');
 if(process.env.OPS_SNAPSHOT){
  const cardOnBook=E.addCard(s,{id:'card',name:'Tarjeta sintética',limit:100000});
  const seeded=E.postDebt(cardOnBook,{id:'purchase:a',key:'purchase:a',kind:'card_purchase',cardId:'card',

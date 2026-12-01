@@ -23,6 +23,7 @@ function lend(book, p, engine, bank) {
             fail('El primer cobro no puede preceder al desembolso');
         const frequency = p.frequency || 'monthly';
         const firstDue = p.firstDue;
+        const financing=receivableFinancing(p,p.amount,p.terms,frequency);
         if (frequency !== 'monthly') root.MF_SCHEDULE_ENGINE.fromReminder({id:p.id,date:firstDue,type:frequency});
         const cashId = p.id + ':capital';
         const next = bank.post(b, {
@@ -34,7 +35,8 @@ function lend(book, p, engine, bank) {
         b.workspace.receivables.push({
             id:p.id,original:p.amount,accountId:p.accountId,cashId,person:p.person,personId:p.personId||null,
             concept:p.concept||'',observations:p.observations||'',date:p.date,terms:p.terms,firstDue,frequency,
-            notificationsEnabled:p.notificationsEnabled!==false,interestPerInstallment:money(p.interest||0),versions:[],
+            notificationsEnabled:p.notificationsEnabled!==false,interestPerInstallment:money(p.interest||0),
+            ...financing,versions:[],
         });
     });
 }
@@ -134,6 +136,18 @@ function simulate({
 }
 
 function monthDate(first,index){const d=new Date(first+'T12:00:00Z');if(!Number.isFinite(+d))fail('Fecha inválida');const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+index);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.toISOString().slice(0,10);}
+function receivableFinancing(input,principal,terms,frequency='monthly') {
+    const method=input.method||'constant';
+    const rate=input.rate||0;
+    const unit=input.unit||'EM';
+    const periods={weekly:52,monthly:12,bimonthly:6,quarterly:4,semiannual:2,yearly:1};
+    const effective=Math.expm1(Math.log1p(monthlyRate(rate,unit))*12/(periods[frequency]||12))*100;
+    const manual=input.manual||'';
+    const plan=simulate({principal,terms,method,rate:method==='manual'?0:effective,unit:'EM',manual,
+        interest:effective?0:input.interestPerInstallment??input.interest??0});
+    return {method,rate,unit,manual,planRows:plan.rows.map(({capital,interest})=>({capital,interest}))};
+}
+
 function receivableSchedule(w, loan, asOf = root.MF_SAFETY.today()) {
     const events = w.receivableEvents.filter(event => event.loanId === loan.id);
     let remaining = pending(w, loan.id);
@@ -153,13 +167,14 @@ function receivableSchedule(w, loan, asOf = root.MF_SAFETY.today()) {
         const frequency = version.frequency || loan.frequency || 'monthly';
         const schedule = frequency === 'monthly' ? null
             : root.MF_SCHEDULE_ENGINE.fromReminder({id:loan.id,date:first,type:frequency});
-        const plan = simulate({principal, terms, interest: version.interestPerInstallment || 0, firstDue: first});
+        const planned=version.planRows||receivableFinancing(version,principal,terms,frequency).planRows;
+        const plan=planned.map((row,index)=>({...row,installment:index+1,date:monthDate(first,index)}));
         const receipts = events.filter(event => event.type === 'receipt');
         let unallocated = i === active
             ? receipts.filter(event => !event.dueDate && event.date >= version.from)
                 .reduce((sum, event) => sum + event.principal, 0)
             : 0;
-        for (const instalment of plan.rows) {
+        for (const instalment of plan) {
             const date = schedule ? root.MF_SCHEDULE_ENGINE.occurrenceAt(schedule,instalment.installment-1) : instalment.date;
             if (date < version.from || next && date >= next.from) continue;
             const paid = receipts.filter(event => event.dueDate === date)
@@ -170,9 +185,11 @@ function receivableSchedule(w, loan, asOf = root.MF_SAFETY.today()) {
             capital = Math.min(remaining, capital - allocated);
             remaining -= capital;
             if (!capital) continue;
+            const receivedInterest=receipts.filter(event=>event.dueDate===date).reduce((sum,event)=>sum+(event.interest||0),0);
+            const interest=Math.max(0,instalment.interest-receivedInterest);
             rows.push({id: 'collection:' + loan.id + ':' + date, recordId: loan.id, date,
-                name: 'Cobro: ' + loan.person, type: 'collection', amount: capital + instalment.interest,
-                capital, interest: instalment.interest, to: version.collectionAccount || loan.accountId,
+                name: 'Cobro: ' + loan.person, type: 'collection', amount: capital + interest,
+                capital, interest, to: version.collectionAccount || loan.accountId,
                 estimated: true, module: 'credit', notificationsPaused: w.notificationRules?.[loan.id]?.paused ?? loan.notificationsEnabled === false});
         }
     }
@@ -325,5 +342,5 @@ for (const loan of book.debt.loans.filter(row => !row.closed)) {
 return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));}
 function forecast(book,events,{accountId='',includeEstimated=true}={}){const accounts=Object.values(book.bank.accounts).filter(a=>!a.hidden&&(!accountId||a.id===accountId)),ids=new Set(accounts.map(a=>a.id)),balances=Object.fromEntries(accounts.map(a=>[a.id,root.MF_BANK.balance(book.bank,a.id)]));let initial=Object.values(balances).reduce((n,v)=>n+v,0),balance=initial,minimum=initial,entries=0,exits=0;const rows=[];for(const e of events){if(e.type==='cut'||!includeEstimated&&e.estimated)continue;const out=ids.has(e.from)?e.amount:0,incoming=ids.has(e.to)?e.amount:0;if(!out&&!incoming)continue;if(out)balances[e.from]-=out;if(incoming)balances[e.to]+=incoming;const internal=out&&incoming&&!accountId;balance+=incoming-out;if(!internal){entries+=incoming;exits+=out;}minimum=Math.min(minimum,balance);rows.push({...e,incoming,out,balance,insufficient:out&&balances[e.from]<0,accountBalance:out?balances[e.from]:balances[e.to]});}return{initial,entries,exits,final:balance,minimum,rows,unassigned:events.filter(e=>e.type!=='cut'&&!e.from&&!e.to)};}
 function search(book,modules,q,{audit=false}={}){const norm=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),term=norm(q).trim();if(!term)return[];const hidden=new Set(Object.values(book.bank.accounts).filter(a=>a.hidden).map(a=>a.id)),allowed=x=>audit||![x.id,x.from,x.to,x.accountId].some(id=>hidden.has(id)),w=workspace(book),groups={Cuentas:Object.values(book.bank.accounts),Movimientos:book.bank.events,Tarjetas:book.debt.cards,Préstamos:book.debt.loans,'Préstamos otorgados':w.receivables,Obligaciones:modules.reminders,Metas:modules.planning.goals,Categorías:modules.catalogs.categories,Beneficiarios:modules.catalogs.people};return Object.entries(groups).flatMap(([group,rows])=>(rows||[]).filter(allowed).filter(x=>norm([x.name,x.concept,x.person,x.category,x.amount].filter(v=>v!==undefined).join(' ')).includes(term)).map(x=>({group,id:x.id,label:x.name||x.concept||x.person,record:x})));}
-root.MF_OPERATIONS={fresh,workspace,validate,appendOnly,pending,lend,collect,forgive,recoverableCapital,recoverClosedLoan,saveWorkspace,reconcile,simulate,monthDate,receivableSummary,calendar,forecast,search};if(typeof module==='object'&&module.exports)module.exports=root.MF_OPERATIONS;
+root.MF_OPERATIONS={fresh,workspace,validate,appendOnly,pending,lend,collect,forgive,recoverableCapital,recoverClosedLoan,saveWorkspace,reconcile,simulate,monthDate,receivableFinancing,receivableSummary,calendar,forecast,search};if(typeof module==='object'&&module.exports)module.exports=root.MF_OPERATIONS;
 })(typeof window!=='undefined'?window:globalThis);
