@@ -182,6 +182,6 @@ html:not(.native-app) #navigation button[aria-current=page] svg{color:inherit;}
  html:not(.native-app) #navigation .sidebar-settings{margin-top:auto!important;border:1px solid #ffffff52;background:#164d73;color:white;font-weight:650;}
 }
 @media(max-width:760px){
- html:not(.native-app) #navigation .desktop-more{display:none;}
+ html:not(.native-app) #navigation .desktop-more{display:block;flex:0 0 auto;min-width:5.5rem;}
  html:not(.native-app) #navigation .sidebar-settings{display:flex;white-space:nowrap;}
 }
