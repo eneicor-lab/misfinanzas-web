@@ -1,0 +1,83 @@
+const {test,expect}=require('@playwright/test');
+const {fresh}=require('../make-book-fixture.cjs');
+test('password visibility and logout from the lock screen on both platforms',async({page})=>{
+ const android=/^(android|mobile-)/.test(test.info().project.name);
+ if(android)await page.addInitScript(()=>{
+  window.MF_NATIVE={postMessage(raw){
+   const {id}=JSON.parse(raw);
+   queueMicrotask(()=>window.MF_NATIVE.onmessage({data:JSON.stringify({id})}));
+  }};
+  let enabled=sessionStorage.getItem('fixture:bio')==='true';
+  window.MF_BIO={postMessage(raw){
+   const request=JSON.parse(raw);
+   if(request.action==='enroll')enabled=true;
+   if(request.action==='clear')enabled=false;
+   sessionStorage.setItem('fixture:bio',String(enabled));
+   const response={id:request.id,available:true,enabled};
+   if(request.action==='open'){
+    sessionStorage.setItem('fixture:opens',String(Number(sessionStorage.getItem('fixture:opens')||0)+1));
+    response.error='Usa tu contraseña';
+   }
+   queueMicrotask(()=>window.MF_BIO.onmessage({data:JSON.stringify(response)}));
+  }};
+ });
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));const modules={book:{revision:1,payload:structuredClone(fresh)},catalogs:{revision:1,payload:{categories:[{id:'food',name:'Alimentación'}],people:[],bills:[]}}};const owner='11111111-1111-4111-8111-111111111111';
+ await page.route('https://yjzgpspxvmimduuemxms.supabase.co/**',async route=>{const request=route.request(),u=new URL(request.url());let body;
+  if(u.pathname==='/auth/v1/token')body={access_token:'synthetic-token',refresh_token:'synthetic-refresh',expires_in:3600,user:{id:owner,email:'synthetic@example.invalid',email_confirmed_at:'2026-01-01',updated_at:'2026-01-01'}};
+  else if(u.pathname==='/auth/v1/user')body={id:owner,email:'synthetic@example.invalid',email_confirmed_at:'2026-01-01',updated_at:'2026-01-01'};
+  else if(u.pathname.endsWith('/book_sync_contract'))body={version:1,protected:true,enabled:true,authorized:true};
+  else if(u.pathname.endsWith('/get_module_state')){const m=modules[u.searchParams.get('p_module')];body=m?[m]:[];}
+  else if(u.pathname.endsWith('/put_module_state')){const d=request.postDataJSON(),prior=modules[d.p_module]?.revision||0;if(prior!==d.p_expected_revision)return route.fulfill({status:409,json:{message:'Synthetic revision conflict'}});body=prior+1;modules[d.p_module]={revision:body,payload:d.p_payload};}
+  else if(u.pathname.endsWith('/release_status'))body={test_mode:true,can_launch:true,phase:'testing',test_owner:owner};
+  else if(u.pathname==='/auth/v1/logout')body={};else throw Error('Unexpected service request '+u.pathname);
+  return route.fulfill({status:200,json:body});
+ });
+ await page.goto('/');
+ const password=page.locator('#password');
+ const unlock=page.locator('#unlockKey');
+ await expect(password).toHaveAttribute('type','password');
+ await password.fill('Synthetic+Access!123');
+ const login=page.locator('#loginForm');
+ await login.getByRole('button',{name:'Mostrar contraseña'}).click();
+ await expect(password).toHaveAttribute('type','text');
+ await expect(password).toHaveValue('Synthetic+Access!123');
+ await login.getByRole('button',{name:'Ocultar contraseña'}).click();
+ await expect(password).toHaveAttribute('type','password');
+ const signIn=async()=>{
+  await page.locator('#email').fill('synthetic@example.invalid');
+  await password.fill('Synthetic+Access!123');
+  await page.locator('#signIn').click();
+  await expect(page.locator('#application')).toBeVisible();
+ };
+ await signIn();
+ if(android){
+  const nav=page.getByRole('navigation',{name:'Navegación principal'});
+  await expect(nav.getByRole('button',{name:'Cuentas',exact:true})).toBeHidden();
+  await nav.getByText('Más',{exact:true}).click();
+  await nav.getByRole('button',{name:'Cuentas',exact:true}).click();
+  await expect(page.locator('#pageTitle')).toHaveText('Cuentas');
+  await nav.getByRole('button',{name:'Inicio',exact:true}).click();
+  await page.locator('#userIdentity').click();
+  await page.getByRole('button',{name:'Seguridad y acceso',exact:true}).click();
+  await page.getByRole('button',{name:'Activar huella',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Desactivar huella'})).toBeVisible();
+  await page.reload();
+  await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('fixture:opens'))).toBe('1');
+  await expect(page.locator('#bioAccess')).toBeVisible();
+  await signIn();
+ }
+ await page.locator('#userIdentity').click();
+ await page.locator('#lockApp').click();
+ const dialog=page.locator('#lockDialog');
+ await expect(dialog).toBeVisible();
+ await unlock.fill('Synthetic+Access!123');
+ await dialog.getByRole('button',{name:'Mostrar contraseña'}).click();
+ await expect(unlock).toHaveAttribute('type','text');
+ await dialog.getByRole('button',{name:'Salir',exact:true}).click();
+ await expect(dialog).not.toBeVisible();
+ await expect(page.locator('#application')).toBeHidden();
+ await expect(page.locator('#access')).toBeVisible();
+ await expect(unlock).toHaveValue('');
+ await expect(unlock).toHaveAttribute('type','password');
+ expect(errors).toEqual([]);
+});
