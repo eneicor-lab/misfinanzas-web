@@ -67,7 +67,7 @@ jobs:
           node-version: '22'
       - name: Existing browser dependency for changed workflows only
         if: contains(github.event.head_commit.message, '[focused-ui]')
-        run: npm install --ignore-scripts --no-audit --no-fund && npx playwright install --with-deps chromium
+        run: npm install --ignore-scripts --no-audit --no-fund && command -v google-chrome && google-chrome --version
       - name: Exercise integrated UI with real isolated services
         env:
           MF_QA_CONTAINER: ${{ job.services.postgres.id }}
