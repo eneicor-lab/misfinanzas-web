@@ -65,7 +65,8 @@ Esta matriz complementa requirements-276.json. «Evidencia parcial» indica el c
 | FIN-PRE-11–13 | La baja total por pérdida y su efecto patrimonial sin salida de efectivo tienen evidencia local. Pendientes confirmación y clasificación según catálogos, y recálculo individual de cuotas por condonación. |
 | FIN-PRE-15 | Recuperación tras cierre comprobada en el dominio: abono a cuenta elegida, conservación de la baja original y del cierre, clasificación separada, reintento idempotente y rechazo de exceso. Pendiente prueba integral en navegador y Android. |
 | FIN-PRE-16 | Se incorporó la pausa por préstamo. Conserva fechas, importes y proyecciones, y registra la decisión en el historial. La prueba web comprueba el estado de la misma notificación en el servicio aislado. |
-| FIN-PRE-14 y FIN-PRE-17 | Faltan períodos de gracia y antigüedad de cartera con historial por beneficiario. |
+| FIN-PRE-14 | Se añadieron condiciones futuras, gracia y registro de capital pactado. El estado de cumplimiento deriva del capital realmente recibido. Pendiente validar el flujo completo con historia de refinanciación y acuerdos por importe inferior. |
+| FIN-PRE-17 | Cartera filtrable por beneficiario y por estado, con principal vencido y antigüedad, cobros, bajas y recuperaciones. El dominio tiene evidencia focalizada. |
 | SEG-REC-01 | Recuperación cifrada desde Drive verificada en aislado para 18 tablas. El navegador bloquea la restauración que eliminaría historial reciente. |
 | SEG-BIO-01 y SEG-INT-01 | Se conserva la línea base de acceso biométrico y un estado interno sin enlaces a consolas en la prueba web. Pendiente aceptación física y cobertura individual de integración. |
 

@@ -14,7 +14,7 @@ test('276 integrated changed flows: helpers, financing, planning, exports, recov
   const entry=book.payload.bank.workspace?.receivables.find(l=>l.person==='Persona ficticia276');
   if(!entry)return null;
   const shared=await MF_BOOK_SESSION.get('notifications');
-  return shared?.payload.find(n=>n.id.startsWith('calendar:collection:'+entry.id+':')&&n.dueDate===entry.firstDue)||null;
+  return shared?.payload.find(n=>n.id.startsWith('calendar:collection:'+entry.id+':')&&n.dueDate===MF_OPERATIONS.monthDate(entry.firstDue,1))||null;
  });
  await expect.poll(async()=>(await loanNotice())?.sourceInactive).toBe(false);
  const dueBeforePause=(await loanNotice()).dueDate;

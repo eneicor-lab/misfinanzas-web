@@ -96,13 +96,83 @@ function simulate({
 }
 
 function monthDate(first,index){const d=new Date(first+'T12:00:00Z');if(!Number.isFinite(+d))fail('Fecha inválida');const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+index);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.toISOString().slice(0,10);}
+function receivableSchedule(w, loan, asOf = root.MF_SAFETY.today()) {
+    const events = w.receivableEvents.filter(event => event.loanId === loan.id);
+    let remaining = pending(w, loan.id);
+    if (!remaining) return [];
+    const versions = [{...loan, from: loan.date, principalAtChange: loan.original}, ...(loan.versions || [])]
+        .sort((a, b) => a.from.localeCompare(b.from));
+    let active = 0;
+    for (let i = 0; i < versions.length; i++)
+        if (versions[i].from <= asOf) active = i;
+    const rows = [];
+    for (let i = active; i < versions.length && remaining > 0; i++) {
+        const version = versions[i];
+        const next = versions[i + 1];
+        const terms = version.terms || loan.terms;
+        const first = version.firstDue || loan.firstDue;
+        const principal = i === active ? (version.principalAtChange || loan.original) : remaining;
+        const plan = simulate({principal, terms, interest: version.interestPerInstallment || 0, firstDue: first});
+        const receipts = events.filter(event => event.type === 'receipt');
+        let unallocated = i === active
+            ? receipts.filter(event => !event.dueDate && event.date >= version.from)
+                .reduce((sum, event) => sum + event.principal, 0)
+            : 0;
+        for (const instalment of plan.rows) {
+            const date = instalment.date;
+            if (date < version.from || next && date >= next.from) continue;
+            const paid = receipts.filter(event => event.dueDate === date)
+                .reduce((sum, event) => sum + event.principal, 0);
+            let capital = Math.max(0, instalment.capital - paid);
+            const allocated = Math.min(capital, unallocated);
+            unallocated -= allocated;
+            capital = Math.min(remaining, capital - allocated);
+            remaining -= capital;
+            if (!capital) continue;
+            rows.push({id: 'collection:' + loan.id + ':' + date, recordId: loan.id, date,
+                name: 'Cobro: ' + loan.person, type: 'collection', amount: capital + instalment.interest,
+                capital, interest: instalment.interest, to: version.collectionAccount || loan.accountId,
+                estimated: true, module: 'credit', notificationsPaused: w.notificationRules?.[loan.id]?.paused === true});
+        }
+    }
+    return rows;
+}
+
+function receivableSummary(w, loan, asOf = root.MF_SAFETY.today()) {
+    const events = w.receivableEvents.filter(event => event.loanId === loan.id);
+    const count = rows => rows.reduce((totals, row) => ({
+        capital: totals.capital + row.principal,
+        interest: totals.interest + (row.interest || 0),
+    }), {capital: 0, interest: 0});
+    const receipts = count(events.filter(event => event.type === 'receipt'));
+    const overdue = receivableSchedule(w, loan, asOf).filter(row => row.date < asOf);
+    const active = [...(loan.versions || [])].filter(version => version.from <= asOf)
+        .sort((a, b) => b.from.localeCompare(a.from))[0];
+    const agreementPaid = active?.agreementTarget
+        ? count(events.filter(event => event.type === 'receipt' && event.date >= active.from)).capital
+        : 0;
+    return {
+        pending: pending(w, loan.id), received: receipts.capital, interestReceived: receipts.interest,
+        gifts: count(events.filter(event => event.type === 'gift')).capital,
+        losses: count(events.filter(event => event.type === 'loss')).capital,
+        recovery: events.filter(event => event.type === 'recovery').reduce((sum, event) => sum + event.amount, 0),
+        overdue: overdue.reduce((sum, row) => sum + row.capital, 0),
+        overdueDays: overdue.length ? Math.round((Date.parse(asOf) - Date.parse(overdue[0].date)) / 86400000) : 0,
+        rescheduled: Boolean(active),
+        graceUntil: active?.graceUntil && asOf <= active.graceUntil ? active.graceUntil : null,
+        agreement: active?.agreementTarget ? {
+            target: active.agreementTarget, paid: agreementPaid, fulfilled: agreementPaid >= active.agreementTarget,
+        } : null,
+    };
+}
+
 function calendar({book,reminders,preferences,from,to,agenda}){const w=workspace(book),rows=[],seen=new Set(),add=e=>{if(e.date>=from&&e.date<=to&&!seen.has(e.id)){seen.add(e.id);rows.push(e);}};if(agenda){for(const row of agenda)if(!row.r.cancelled&&!row.r.paused&&row.total>row.paid)add({id:'obligation:'+row.r.id+':'+row.due,recordId:row.r.id,date:row.due,name:row.r.name,type:'expense',amount:row.total-row.paid,from:row.r.accountId||null,estimated:row.period?.billed==null,module:'schedules'});}else for(const r of reminders.filter(r=>!r.cancelled&&!r.paused))for(const date of root.MF_SCHEDULE_ENGINE.dueDates(root.MF_SCHEDULE_ENGINE.fromReminder(r),from,to,1000)){const version=root.MF_OBLIGATION_PARTS.version(r,date)||{total:r.amount},period=preferences.periods?.find(p=>p.id==='due:'+r.id+':'+date),total=period?.billed??period?.estimated??version.total,paid=(period?.baselinePaid||0)+book.bank.events.filter(e=>e.obligationId===r.id&&e.dueDate===date).reduce((n,e)=>n+e.amount,0);if(total>paid)add({id:'obligation:'+r.id+':'+date,recordId:r.id,date,name:r.name,type:'expense',amount:total-paid,from:r.accountId||null,estimated:period?.billed==null,module:'schedules'});}
 for(const e of w.expected.filter(x=>!x.cancelled)){const dates=e.frequency==='monthly'?Array.from({length:e.terms||120},(_,i)=>monthDate(e.date,i)):[e.date];for(const date of dates){if(book.bank.events.some(x=>x.expectedId===e.id&&x.expectedDate===date))continue;add({...e,id:'expected:'+e.id+':'+date,recordId:e.id,date,name:e.name||e.concept,module:'calendar',estimated:e.confirmed!==true});}}
-for(const l of w.receivables){let remaining=pending(w,l.id);if(!remaining)continue;const versions=[{...l,from:l.date,principalAtChange:l.original},...(l.versions||[])].sort((a,b)=>a.from.localeCompare(b.from)),asOf=root.MF_SAFETY.today();let active=0;for(let j=0;j<versions.length;j++)if(versions[j].from<=asOf)active=j;for(let j=active;j<versions.length&&remaining>0;j++){const v=versions[j],next=versions[j+1],terms=v.terms||l.terms,first=v.firstDue||l.firstDue,principal=j===active?(v.principalAtChange||l.original):remaining;let unallocated=j===active?w.receivableEvents.filter(e=>e.loanId===l.id&&e.type==='receipt'&&!e.dueDate&&e.date>=v.from).reduce((n,e)=>n+e.principal,0):0;for(let i=0;i<terms;i++){const date=monthDate(first,i);if(date<v.from||next&&date>=next.from)continue;const paid=w.receivableEvents.filter(e=>e.loanId===l.id&&e.type==='receipt'&&e.dueDate===date).reduce((n,e)=>n+e.principal,0);let capital=Math.max(0,Math.floor(principal*(i+1)/terms)-Math.floor(principal*i/terms)-paid);const used=Math.min(capital,unallocated);capital-=used;unallocated-=used;capital=Math.min(remaining,capital);remaining-=capital;if(!capital)continue;add({id:'collection:'+l.id+':'+date,recordId:l.id,date,name:'Cobro: '+l.person,type:'collection',amount:capital+(v.interestPerInstallment||0),to:v.collectionAccount||l.accountId,estimated:true,module:'credit',notificationsPaused:w.notificationRules?.[l.id]?.paused===true});}}}
+for(const l of w.receivables)for(const entry of receivableSchedule(w,l))add(entry);
 for(const c of book.debt.cards){const dates=preferences.creditDates?.[c.id];if(!dates)continue;const start=from.slice(0,7)+'-01';for(let i=0;i<600;i++){const first=monthDate(start,i);if(first>to)break;for(const [type,day]of [['cut',dates.cutDay],['card_payment',dates.payDay]]){const date=first.slice(0,8)+String(Math.min(day,new Date(Number(first.slice(0,4)),Number(first.slice(5,7)),0).getDate())).padStart(2,'0'),contract=[...w.contracts].reverse().find(x=>x.targetId===c.id&&x.from<=date),active=c.purchases.filter(p=>p.active&&p.paid+i<p.terms);let amount=0;if(type!=='cut'){for(const purchase of active){const capital=Math.floor(purchase.amount*Math.min(purchase.terms,purchase.paid+i+1)/purchase.terms)-Math.floor(purchase.amount*Math.min(purchase.terms,purchase.paid+i)/purchase.terms),terms=[...w.contracts].reverse().find(x=>x.targetId===purchase.id&&x.from<=date);amount+=capital+(terms?.interest||0)+(terms?.insurance||0);}amount+=(contract?.interest||0)+(contract?.management||0)+(contract?.insurance||0);}if(type!=='cut'&&!amount)continue;add({id:type+':'+c.id+':'+date,recordId:c.id,date,name:(type==='cut'?'Corte: ':'Pago tarjeta: ')+c.name,type:type==='cut'?'cut':'expense',amount,from:contract?.accountId||null,estimated:true,module:'credit'});}}}
 for(const l of book.debt.loans.filter(l=>!l.closed)){const c=[...w.contracts].reverse().find(x=>x.targetId===l.id&&x.from<=to);if(!c?.firstDue)continue;const paidSince=Math.max(0,l.paidTerms-(c.paidTermsAtChange||0)),terms=Math.max(1,(c.terms||l.terms-(c.paidTermsAtChange||0))-paidSince),first=monthDate(c.firstDue,paidSince);for(let i=0;i<terms;i++){const date=monthDate(first,i),capital=Math.floor(l.principal*(i+1)/terms)-Math.floor(l.principal*i/terms);add({id:'loan:'+l.id+':'+date,recordId:l.id,date,name:'Cuota: '+l.name,type:'expense',amount:capital+(c.interest||0)+(c.insurance||0)+(c.management||0),from:c.accountId||null,estimated:true,module:'credit'});}}
 return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));}
 function forecast(book,events,{accountId='',includeEstimated=true}={}){const accounts=Object.values(book.bank.accounts).filter(a=>!a.hidden&&(!accountId||a.id===accountId)),ids=new Set(accounts.map(a=>a.id)),balances=Object.fromEntries(accounts.map(a=>[a.id,root.MF_BANK.balance(book.bank,a.id)]));let initial=Object.values(balances).reduce((n,v)=>n+v,0),balance=initial,minimum=initial,entries=0,exits=0;const rows=[];for(const e of events){if(e.type==='cut'||!includeEstimated&&e.estimated)continue;const out=ids.has(e.from)?e.amount:0,incoming=ids.has(e.to)?e.amount:0;if(!out&&!incoming)continue;if(out)balances[e.from]-=out;if(incoming)balances[e.to]+=incoming;const internal=out&&incoming&&!accountId;balance+=incoming-out;if(!internal){entries+=incoming;exits+=out;}minimum=Math.min(minimum,balance);rows.push({...e,incoming,out,balance,insufficient:out&&balances[e.from]<0,accountBalance:out?balances[e.from]:balances[e.to]});}return{initial,entries,exits,final:balance,minimum,rows,unassigned:events.filter(e=>e.type!=='cut'&&!e.from&&!e.to)};}
 function search(book,modules,q,{audit=false}={}){const norm=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),term=norm(q).trim();if(!term)return[];const hidden=new Set(Object.values(book.bank.accounts).filter(a=>a.hidden).map(a=>a.id)),allowed=x=>audit||![x.id,x.from,x.to,x.accountId].some(id=>hidden.has(id)),w=workspace(book),groups={Cuentas:Object.values(book.bank.accounts),Movimientos:book.bank.events,Tarjetas:book.debt.cards,Préstamos:book.debt.loans,'Préstamos otorgados':w.receivables,Obligaciones:modules.reminders,Metas:modules.planning.goals,Categorías:modules.catalogs.categories,Beneficiarios:modules.catalogs.people};return Object.entries(groups).flatMap(([group,rows])=>(rows||[]).filter(allowed).filter(x=>norm([x.name,x.concept,x.person,x.category,x.amount].filter(v=>v!==undefined).join(' ')).includes(term)).map(x=>({group,id:x.id,label:x.name||x.concept||x.person,record:x})));}
-root.MF_OPERATIONS={fresh,workspace,validate,appendOnly,pending,lend,collect,forgive,recoverableCapital,recoverClosedLoan,saveWorkspace,reconcile,simulate,monthDate,calendar,forecast,search};if(typeof module==='object'&&module.exports)module.exports=root.MF_OPERATIONS;
+root.MF_OPERATIONS={fresh,workspace,validate,appendOnly,pending,lend,collect,forgive,recoverableCapital,recoverClosedLoan,saveWorkspace,reconcile,simulate,monthDate,receivableSummary,calendar,forecast,search};if(typeof module==='object'&&module.exports)module.exports=root.MF_OPERATIONS;
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,5 +1,5 @@
 (function(root){'use strict';
-function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,button,actions,table,form,field,money,today,uid,navigate,render,accountOptions}=C;let searchTerm='',calendarMonth=today().slice(0,7),calendarType='',forecastDays=90,forecastAccount='',simulation=null,exportPeriod='',exportAccount='',exportCategory='',exportPerson='',exportKind='all',exportType='movements';
+function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,button,actions,table,form,field,money,today,uid,navigate,render,accountOptions}=C;let searchTerm='',calendarMonth=today().slice(0,7),calendarType='',forecastDays=90,forecastAccount='',simulation=null,exportPeriod='',exportAccount='',exportCategory='',exportPerson='',exportKind='all',exportType='movements',receivablePerson='',receivableStatus='';
  const w=()=>O.workspace(state()),update=fn=>commit(s=>{const next=O.workspace(s);fn(next);return O.saveWorkspace(s,next,E);}),request=d=>({...d,id:uid(),key:uid(),date:d.date||today()}),escape=x=>String(x??''),names=id=>state().bank.accounts[id]?.name||'Sin asignar';
  function select(label,value,options,change){const l=el('label',label),input=el('select');input.setAttribute('aria-label',label);for(const [id,name]of options){const o=el('option',name);o.value=id;input.append(o);}input.value=value;input.onchange=()=>change(input.value);l.append(input);return l;}
  function horizon(){return new Date(Date.parse(today()+'T12:00:00Z')+forecastDays*86400000).toISOString().slice(0,10);}
@@ -15,7 +15,41 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
    field('concept','Concepto de la recuperación')
   ],data=>commit(book=>O.recoverClosedLoan(book,request({...data,loanId:loan.id}),E,MF_BANK)));
  }
- function receivableTerms(loan){const current=[...(loan.versions||[])].at(-1)||loan;form('Condiciones futuras del préstamo otorgado',[field('from','Aplicar desde','date',new Date(Date.now()+86400000).toISOString().slice(0,10)),field('firstDue','Primer cobro del nuevo plan','date',current.firstDue),{...field('terms','Cuotas futuras','number',current.terms),min:1,max:600},field('interestPerInstallment','Interés por cuota COP','number',current.interestPerInstallment||0),field('collectionAccount','Cuenta de cobro','select',current.collectionAccount||loan.accountId,accountOptions()),field('reason','Motivo del cambio')],d=>{if(d.from<=today()||d.firstDue<d.from||d.reason.trim().length<15)throw Error('Usa una vigencia futura y explica el cambio');return update(next=>{const target=next.receivables.find(l=>l.id===loan.id);target.versions.push({...d,id:uid(),principalAtChange:O.pending(next,loan.id)});next.audit.push({id:uid(),key:uid(),date:today(),kind:'receivable-terms',request:{loanId:loan.id,...d}});});});}
+ function receivableTerms(loan) {
+  const current=[...(loan.versions||[])].at(-1)||loan;
+  const nextDay=new Date(Date.now()+86400000).toISOString().slice(0,10);
+  form('Condiciones futuras del préstamo otorgado',[
+   field('from','Aplicar desde','date',nextDay),
+   field('firstDue','Primer cobro del nuevo plan','date',current.firstDue>nextDay?current.firstDue:nextDay),
+   {...field('terms','Cuotas futuras','number',current.terms),min:1,max:600},
+   field('interestPerInstallment','Interés por cuota COP','number',current.interestPerInstallment||0),
+   field('collectionAccount','Cuenta de cobro','select',current.collectionAccount||loan.accountId,accountOptions()),
+   field('kind','Tipo de cambio','select','terms',[
+    ['terms','Cambio de condiciones'],['agreement','Acuerdo de pago o refinanciación']
+   ]),
+   {...field('graceUntil','Período de gracia hasta (opcional)','date',''),required:false},
+   {...field('agreementTarget','Capital pactado COP, si aplica','number',''),required:false,max:O.pending(w(),loan.id)},
+   field('reason','Motivo del cambio')
+  ],data=>{
+   if(data.from<=today()||data.firstDue<data.from||data.reason.trim().length<15)
+    throw Error('Usa una vigencia futura y explica el cambio');
+   if(data.graceUntil&&(data.graceUntil<data.from||data.firstDue<=data.graceUntil))
+    throw Error('El primer cobro debe quedar después del período de gracia');
+   return update(next=>{
+    const target=next.receivables.find(item=>item.id===loan.id);
+    const principal=O.pending(next,loan.id);
+    const agreementTarget=data.kind==='agreement'?(data.agreementTarget||principal):null;
+    if(!principal||agreementTarget>principal)throw Error('El capital pactado supera el saldo actual');
+    target.versions??=[];
+    if(target.versions.some(version=>version.from===data.from))
+     throw Error('Ya existe una revisión para esa fecha de vigencia');
+    const version={...data,agreementTarget,id:uid(),principalAtChange:principal};
+    target.versions.push(version);
+    next.audit.push({id:uid(),key:uid(),date:today(),kind:'receivable-terms',request:{loanId:loan.id,...version}});
+   });
+  });
+ }
+
  function creditTerms(product,purchase){const target=purchase||product,last=w().contracts.filter(v=>v.targetId===target.id).at(-1)||{};form('Condiciones futuras de financiación',[field('from','Vigencia desde','date',new Date(Date.now()+86400000).toISOString().slice(0,10)),field('firstDue','Próximo pago previsto','date',last.firstDue||new Date(Date.now()+86400000).toISOString().slice(0,10)),field('accountId','Cuenta prevista de pago','select',last.accountId||'',accountOptions()),field('interest','Interés por cuota COP','number',last.interest||0),field('insurance','Seguro por cuota COP','number',last.insurance||0),field('management','Cuota de manejo COP; puede ser cero','number',last.management||0),field('reason','Explicación del cambio')],d=>{if(d.from<=today()||d.firstDue<d.from||d.reason.trim().length<15)throw Error('La vigencia debe ser futura; explica el cambio');return update(next=>next.contracts.push({...d,id:uid(),targetId:target.id,productId:product.id,kind:purchase?'purchase':product.purchases?'card':'loan',paidTermsAtChange:product.paidTerms||0,principalAtChange:product.principal||0}));});}
  function restructure(loan){form('Acuerdo o refinanciación de préstamo',[field('targetPrincipal','Capital pendiente acordado COP','number',loan.principal),field('reason','Motivo detallado del acuerdo')],async d=>{await C.requireOperations();const difference=Math.abs(d.targetPrincipal-loan.principal);if(!difference)throw Error('El capital acordado coincide; para intereses usa Condiciones futuras');if(d.reason.trim().length<15)throw Error('Explica el acuerdo en al menos 15 caracteres');if(!confirm('No se registrará un cobro ni pago ficticio. El acuerdo y los pagos anteriores quedarán en el historial. ¿Confirmas?'))return;await commit(s=>{const id=uid();return E.postDebt(s,{id,key:id,date:today(),kind:'loan_restructure',loanId:loan.id,amount:difference,targetPrincipal:d.targetPrincipal,reason:d.reason,confirmed:true}).state;});});}
  function consolidateLoans(){const loans=state().debt.loans.filter(l=>!l.closed&&l.principal>0);if(!loans.length)throw Error('No hay préstamos pendientes');form('Consolidar o refinanciar préstamos',[{...field('originIds','Préstamos del acuerdo','select',loans[0].id,loans.map(l=>[l.id,l.name+' — '+money(l.principal)])),multiple:true},field('name','Nombre del nuevo contrato'),{...field('terms','Cuotas del nuevo contrato','number',12),min:1,max:600},field('interest','Interés por cuota COP','number',0),field('insurance','Seguro por cuota COP','number',0),field('management','Cargo por cuota COP','number',0),field('firstDue','Primer pago del nuevo contrato','date',new Date(Date.now()+86400000).toISOString().slice(0,10)),field('accountId','Cuenta prevista de pago','select','',accountOptions()),field('reason','Motivo del acuerdo; mínimo 15 caracteres')],async d=>{await C.requireOperations();const selected=loans.filter(l=>d.originIds.includes(l.id));if(!selected.length||selected.length!==new Set(d.originIds).size||d.reason.trim().length<15||d.firstDue<=today())throw Error('Revisa contratos, fecha y explicación');const principal=selected.reduce((n,l)=>n+l.principal,0),simulation=O.simulate({principal,terms:d.terms,interest:d.interest,insurance:d.insurance,management:d.management});if(!confirm('Capital consolidado: '+money(principal)+'. Costo total proyectado: '+money(simulation.total)+'. Se conservarán los contratos y pagos anteriores; no se moverá efectivo. ¿Confirmas el nuevo contrato?'))return;await commit(book=>{let next=book;for(const loan of selected){const id=uid();next=E.postDebt(next,{id,key:id,date:today(),kind:'loan_restructure',loanId:loan.id,targetPrincipal:0,amount:loan.principal,reason:d.reason,confirmed:true}).state;}const id=uid();next=E.addLoan(next,{id,name:d.name,original:principal,principal,terms:d.terms,paidTerms:0});const workspace=O.workspace(next);workspace.contracts.push({id:uid(),targetId:id,productId:id,kind:'loan',from:today(),firstDue:d.firstDue,terms:d.terms,interest:d.interest,insurance:d.insurance,management:d.management,accountId:d.accountId,originIds:d.originIds,reason:d.reason});workspace.audit.push({id:uid(),key:uid(),date:today(),kind:'refinance',request:{originIds:d.originIds,targetId:id,principal,reason:d.reason}});return O.saveWorkspace(next,workspace,E);});});}
@@ -52,15 +86,44 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
   const rows=w();
   target.append(el('h2','Préstamos otorgados'),actions(button('Prestar dinero',grant),
    button('Simular financiación',()=>navigate('finance-simulator'),'secondary')));
-  if(!rows.receivables.length)target.append(el('p','No has registrado préstamos otorgados.','empty'));
+  if(!rows.receivables.length){
+   target.append(el('p','No has registrado préstamos otorgados.','empty'));
+   return;
+  }
+  const people=[...new Set(rows.receivables.map(loan=>loan.person))].sort((a,b)=>a.localeCompare(b,'es'));
+  target.append(select('Beneficiario',receivablePerson,[['','Todos'],...people.map(name=>[name,name])],
+   value=>{receivablePerson=value;render();}),
+   select('Estado de cartera',receivableStatus,[['','Todos'],['open','Vigentes'],['overdue','Vencidos'],
+    ['rescheduled','Reprogramados'],['closed','Cerrados']],value=>{receivableStatus=value;render();}));
   const treatment={receipt:'Cobro',gift:'Regalo/condonación',loss:'Pérdida',recovery:'Recuperación posterior al cierre'};
-  for(const loan of rows.receivables) {
+  const summaries=rows.receivables.map(loan=>({loan,summary:O.receivableSummary(rows,loan,today())}));
+  const filtered=summaries.filter(({loan,summary})=>{
+   if(receivablePerson&&loan.person!==receivablePerson)return false;
+   return !receivableStatus||({
+    open:summary.pending>0,overdue:summary.overdue>0,
+    rescheduled:summary.pending>0&&summary.rescheduled,closed:summary.pending===0
+   })[receivableStatus];
+  });
+  const grouped=new Map();
+  for(const {loan,summary} of filtered)
+   grouped.set(loan.person,(grouped.get(loan.person)||0)+summary.pending);
+  if(grouped.size)target.append(table(['Beneficiario','Capital pendiente'],[...grouped].map(([name,total])=>[name,money(total)])));
+  else target.append(el('p','No hay préstamos para estos filtros.','empty'));
+  for(const {loan,summary} of filtered) {
    const card=el('section',undefined,'card');
-   const pending=O.pending(rows,loan.id);
+   const pending=summary.pending;
    const recoverable=O.recoverableCapital(rows,loan.id);
    const events=rows.receivableEvents.filter(event=>event.loanId===loan.id);
    card.append(el('h3',loan.person),el('p','Capital por cobrar: '+money(pending)),
-    el('p','Entregado desde '+names(loan.accountId)+' el '+loan.date));
+    el('p','Entregado desde '+names(loan.accountId)+' el '+loan.date),
+    table(['Capital cobrado','Interés recibido','Condonado o regalado','Pérdida','Recuperación posterior'],
+     [[summary.received,summary.interestReceived,summary.gifts,summary.losses,summary.recovery].map(money)]));
+   if(summary.overdue)card.append(el('p','Capital vencido: '+money(summary.overdue)+' · '+summary.overdueDays+' días desde la primera cuota vencida'));
+   if(summary.rescheduled&&pending)card.append(el('p','Préstamo reprogramado'));
+   if(summary.graceUntil)card.append(el('p','Período de gracia hasta '+summary.graceUntil));
+   if(summary.agreement)card.append(el('p',
+    (summary.agreement.fulfilled?'Acuerdo de pago cumplido':'Acuerdo de pago pendiente')+
+    ' · capital pactado '+money(summary.agreement.target)+' · recibido '+money(summary.agreement.paid)));
    const paused=rows.notificationRules?.[loan.id]?.paused===true;
    if(pending)card.append(actions(button('Registrar cobro',()=>collect(loan)),
     button('Condiciones futuras',()=>receivableTerms(loan),'secondary'),
@@ -77,9 +140,10 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
    if(loan.versions?.length){
     const versions=el('details');
     versions.append(el('summary','Historial de condiciones futuras'),
-     table(['Vigencia','Primer cobro','Cuotas','Interés por cuota','Motivo'],
+     table(['Vigencia','Primer cobro','Cuotas','Interés por cuota','Gracia hasta','Capital pactado','Motivo'],
       loan.versions.map(version=>[version.from,version.firstDue,version.terms,
-       money(version.interestPerInstallment||0),version.reason])));
+       money(version.interestPerInstallment||0),version.graceUntil||'—',
+       version.agreementTarget?money(version.agreementTarget):'—',version.reason])));
     card.append(versions);
    }
    target.append(card);
