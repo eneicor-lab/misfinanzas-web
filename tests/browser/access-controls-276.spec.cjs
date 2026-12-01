@@ -62,7 +62,7 @@ test('password visibility and logout from the lock screen on both platforms',asy
  if(!android){
   const shortcuts=page.locator('#headerQuickActions');
   await expect(shortcuts.getByRole('button',{name:'Notificaciones'})).toBeVisible();
-  await shortcuts.getByRole('button',{name:'Ayuda'}).click();
+  await shortcuts.getByRole('button',{name:'Abrir centro de ayuda'}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Centro de ayuda');
   await shortcuts.getByRole('button',{name:'Configuración'}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Preferencias');
