@@ -260,7 +260,7 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
     ' · capital pactado '+money(summary.agreement.target)+' · recibido '+money(summary.agreement.paid)));
    const paused=rows.notificationRules?.[loan.id]?.paused??loan.notificationsEnabled===false;
    if(pending)card.append(actions(button('Registrar cobro',()=>collect(loan)),
-    button('Condiciones futuras',()=>receivableTerms(loan),'secondary'),
+    button('Editar condiciones del préstamo otorgado',()=>receivableTerms(loan),'secondary'),
     button('Regalo, condonación o pérdida',()=>forgive(loan),'secondary'),
     button(paused?'Reactivar recordatorios':'Pausar recordatorios',()=>pauseLoanNotifications(loan,!paused),'secondary')));
    else {
