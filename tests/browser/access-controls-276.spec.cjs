@@ -61,13 +61,13 @@ test('password visibility and logout from the lock screen on both platforms',asy
   await expect(nav.getByRole('button',{name:'Cuentas',exact:true})).toBeHidden();
   await nav.getByRole('button',{name:'Más',exact:true}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Más');
-  await page.locator('#content').getByRole('button',{name:/^Cuentas\\b/}).click();
+  await page.locator('#content').getByRole('button',{name:/^Cuentas\b/}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Cuentas');
   await nav.getByRole('button',{name:'Más',exact:true}).click();
-  await page.locator('#content').getByRole('button',{name:/^Beneficiarios\\b/}).click();
+  await page.locator('#content').getByRole('button',{name:/^Beneficiarios\b/}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Beneficiarios');
   await nav.getByRole('button',{name:'Más',exact:true}).click();
-  await page.locator('#content').getByRole('button',{name:/^Categorías\\b/}).click();
+  await page.locator('#content').getByRole('button',{name:/^Categorías\b/}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Categorías');
   await nav.getByRole('button',{name:'Inicio',exact:true}).click();
   await page.locator('#userIdentity').click();
