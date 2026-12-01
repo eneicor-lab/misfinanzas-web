@@ -269,3 +269,12 @@ jobs:
           PY
 
 
+
+  signed-upgrade:
+    needs: signed-apk
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/qa-signed-upgrade-276.yml
+    with:
+      build_run: ${{ format('{0}', github.run_id) }}

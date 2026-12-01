@@ -83,3 +83,10 @@ header .build-version::before { content: "v"; }
  .dashboard-metrics .metric small { font-size: .7rem; }
  .dashboard-shortcuts { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+.dashboard-home-main > .dashboard-metrics { margin: 0; }
+@media (max-width: 1050px) {
+ .dashboard-home-main { display: contents; }
+ .dashboard-home-main > .dashboard-metrics { grid-row: 1; }
+ .dashboard-home-grid > .dashboard-home-aside { grid-row: 2; }
+}

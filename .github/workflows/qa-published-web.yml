@@ -1,9 +1,11 @@
 name: Verify published MisFinanzas HTTPS
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/qa-published-web.yml']
+    inputs:
+      upgrade_run:
+        description: Successful emulator upgrade run for the signed candidate
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -25,39 +27,39 @@ jobs:
           retention-days: 30
   android-download:
     needs: https-delivery
-    if: ${{ needs['https-delivery'].result == 'success' }}
+    if: ${{ github.ref == 'refs/heads/main' && needs['https-delivery'].result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 12
     permissions:
       contents: write
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
+      UPGRADE_RUN: ${{ inputs.upgrade_run }}
     steps:
       - uses: actions/checkout@v4
       - name: Deliver the newly verified signed APK without rebuilding
         shell: bash
         run: |
           set -euo pipefail
-          source_sha=cce786222754dddfb09b8d53d569c30d47442cd1
-          run_id=46645133657
-          upgrade_run_id=46646432565
-          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" --jq .head_sha)" = "$source_sha"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$upgrade_run_id" --jq .conclusion)" = success
-          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$upgrade_run_id" --jq .head_sha)" = 03fb7e3bf2e83155b56a391e3595012ebb8f9b6f
-          git fetch --no-tags --depth=1 origin "$source_sha"
-          git diff --exit-code "$source_sha" HEAD -- web android/app/src/main android/app/build.gradle.kts package.json
+          [[ "$UPGRADE_RUN" =~ ^[0-9]+$ ]]
+          source_sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$UPGRADE_RUN" |
+            jq -er --arg repo "$GITHUB_REPOSITORY" '
+              select(.conclusion == "success" and .head_repository.full_name == $repo and
+                .head_branch == "integration/misfinanzas-2.7.6" and
+                (.path == ".github/workflows/qa-signed-upgrade-276.yml" or
+                 .path == ".github/workflows/qa-operations-276.yml")) | .head_sha')"
+          proof="$RUNNER_TEMP/upgrade-proof"
+          gh run download "$UPGRADE_RUN" --repo "$GITHUB_REPOSITORY" --name upgrade-proof-276 --dir "$proof"
+          test -s "$proof/ANDROID_ENTRY_QA.txt"
+          run_id="$(jq -er --arg sha "$source_sha" 'select(.source == $sha) | .build' "$proof/UPGRADE.json")"
           dir="$RUNNER_TEMP/mf-signed-delivery"
-          mkdir -p "$dir"
-          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name "signed-android-$source_sha" --dir "$dir"
-          gh run download "$upgrade_run_id" --repo "$GITHUB_REPOSITORY" --name upgrade-proof-276 --dir "$dir"
+          sdkmanager "build-tools;35.0.0"
+          bash tools/prepare-signed-delivery-276.sh "$run_id" "$source_sha" "$dir"
           cd "$dir"
           apk=MisFinanzas-2.7.6-signed.apk
-          test "$(tr -d '\r\n' < COMMIT.txt)" = "$source_sha"
-          sha256sum -c SHA256SUMS.txt
-          test -s ANDROID_ENTRY_QA.txt
-          grep -Fx "6849a230c57956b345fb4096760dfc0e77de72430013692865976776bdb6c102  $apk" SHA256SUMS.txt
-          grep -Fi '08da57bab4097f2ae71f4093a14d220e44c660f456a152ee01f8d224ab73d94b' SIGNATURE.txt
+          test "$(sha256sum "$apk" | cut -d ' ' -f 1)" = "$(jq -er .sha256 "$proof/UPGRADE.json")"
+          cp "$proof/ANDROID_ENTRY_QA.txt" "$proof/UPGRADE.json" .
           cat > RELEASE_NOTES.md <<'NOTES'
           MisFinanzas 2.7.6 para aceptación del titular.
 
@@ -66,7 +68,7 @@ jobs:
           Actualiza sobre la instalación anterior con la firma original. Consulta la guía de aceptación en el repositorio para la prueba física.
           NOTES
           if ! gh release view v2.7.6 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create v2.7.6 "$apk" SHA256SUMS.txt COMMIT.txt SIGNATURE.txt ANDROID_ENTRY_QA.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MisFinanzas 2.7.6 — Web y Android' --notes-file RELEASE_NOTES.md
+            gh release create v2.7.6 "$apk" SHA256SUMS.txt COMMIT.txt SIGNATURE.txt ANDROID_ENTRY_QA.txt UPGRADE.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MisFinanzas 2.7.6 — Web y Android' --notes-file RELEASE_NOTES.md
           fi
           mkdir downloaded
           gh release download v2.7.6 --repo "$GITHUB_REPOSITORY" --pattern "$apk" --dir downloaded
