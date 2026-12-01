@@ -12,7 +12,52 @@ function collect(book,p,engine,bank){return operation(book,p,engine,bank,(b,w)=>
 function forgive(book,p,engine,bank){return operation(book,p,engine,bank,(b,w)=>{money(p.principal,true);if(!['gift','loss'].includes(p.type)||!text(p.reason)||p.reason.trim().length<15||p.principal>pending(w,p.loanId))fail('Revisa motivo y capital a dar de baja');w.receivableEvents.push({...p,interest:0});});}
 function saveWorkspace(book,next,engine){appendOnly(book.bank.workspace,next);const b=clone(book.bank);b.workspace=clone(next);return engine.replaceBank(book,b);}
 function reconcile(book,p,engine,bank){return operation(book,p,engine,bank,(b,w)=>{money(p.actual);const a=b.accounts[p.targetId];const loan=book.debt.loans.find(x=>x.id===p.targetId),card=book.debt.cards.find(x=>x.id===p.targetId);let registered;if(a)registered=bank.balance(b,a.id);else if(loan)registered=loan.principal;else if(card)registered=root.MF49_LEDGER.cardBalance(card);else registered=pending(w,p.targetId);const difference=p.actual-registered;if(!text(p.reason)||p.reason.trim().length<15)fail('Explica la diferencia o la comprobación');if(p.apply&&(!a||p.kind!=='difference'))fail('Revisa movimientos/cargos o utiliza el acuerdo del producto antes de ajustar deuda');let cashId=null;if(p.apply&&difference){cashId=p.id+':adjustment';const next=bank.post(b,{id:cashId,key:p.key+':adjustment',date:p.date,type:difference>0?'income':'expense',...(difference>0?{to:a.id}:{from:a.id}),amount:Math.abs(difference),concept:p.reason.slice(0,100),financialClass:'reconciliation',reconciliationId:p.id});Object.assign(b,next.state);}b.workspace.reconciliations.push({...p,registered,difference,cashId});});}
-function simulate({principal,terms,interest=0,insurance=0,management=0,rate=0}){money(principal,true);if(!Number.isInteger(terms)||terms<1||terms>600||!Number.isFinite(rate)||rate<0||rate>100)fail('Revisa plazo e interés');[interest,insurance,management].forEach(x=>money(x));let left=principal;const rows=[];for(let i=0;i<terms;i++){const capital=Math.floor(principal*(i+1)/terms)-Math.floor(principal*i/terms),cost=rate?Math.round(left*rate/100):interest;rows.push({installment:i+1,capital,interest:cost,insurance,management,total:capital+cost+insurance+management,remaining:left-capital});left-=capital;}return{rows,principal,interest:rows.reduce((n,r)=>n+r.interest,0),charges:terms*(insurance+management),total:rows.reduce((n,r)=>n+r.total,0)};}
+function monthlyRate(rate, unit) {
+    const value = typeof rate === 'number' ? rate : Number(String(rate).trim().replace(',', '.'));
+    if (!Number.isFinite(value) || value < 0 || value > 100 || !['EM', 'EA'].includes(unit))
+        fail('Usa una tasa efectiva entre 0 y 100 % e indica si es mensual o anual');
+    return unit === 'EA' ? Math.expm1(Math.log1p(value / 100) / 12) : value / 100;
+}
+
+function simulate({
+    principal, terms, interest = 0, insurance = 0, management = 0, other = 0,
+    rate = 0, unit = 'EM', method = 'constant', manual = '', firstDue = '',
+}) {
+    money(principal, true);
+    if (!Number.isInteger(terms) || terms < 1 || terms > 600 ||
+        !['constant', 'fixed', 'zero', 'manual'].includes(method)) fail('Revisa el plazo y el método');
+    [interest, insurance, management, other].forEach(value => money(value));
+    const effectiveRate = monthlyRate(rate, unit);
+    const fixedPayment = effectiveRate
+        ? Math.round(principal * effectiveRate / -Math.expm1(-terms * Math.log1p(effectiveRate)))
+        : 0;
+    let adjustments = [];
+    if (method === 'manual') {
+        adjustments = String(manual).trim().split(/\r?\n/).map(line => {
+            if (!/^\s*\d+\s*,\s*\d+\s*$/.test(line)) fail('Escribe capital e interés en COP, separados por coma, en cada línea');
+            return line.split(',').map(value => money(Number(value)));
+        });
+        if (adjustments.length !== terms || adjustments.reduce((sum, [capital]) => sum + capital, 0) !== principal)
+            fail('El plan manual debe tener una línea por cuota y sumar exactamente el capital financiado');
+    }
+    let remaining = principal;
+    const rows = [];
+    for (let index = 0; index < terms; index++) {
+        let capital = Math.floor(principal * (index + 1) / terms) - Math.floor(principal * index / terms);
+        let cost = effectiveRate ? Math.round(remaining * effectiveRate) : interest;
+        if (method === 'fixed' && effectiveRate)
+            capital = index === terms - 1 ? remaining : Math.min(remaining, Math.max(0, fixedPayment - cost));
+        if (method === 'zero') cost = 0;
+        if (method === 'manual') [capital, cost] = adjustments[index];
+        remaining -= capital;
+        rows.push({installment: index + 1, date: firstDue ? monthDate(firstDue, index) : null,
+            capital, interest: cost, insurance, management, other,
+            total: capital + cost + insurance + management + other, remaining});
+    }
+    return {rows, principal, method, effectiveRate, interest: rows.reduce((sum, row) => sum + row.interest, 0),
+        charges: terms * (insurance + management + other), total: rows.reduce((sum, row) => sum + row.total, 0)};
+}
+
 function monthDate(first,index){const d=new Date(first+'T12:00:00Z');if(!Number.isFinite(+d))fail('Fecha inválida');const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+index);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.toISOString().slice(0,10);}
 function calendar({book,reminders,preferences,from,to,agenda}){const w=workspace(book),rows=[],seen=new Set(),add=e=>{if(e.date>=from&&e.date<=to&&!seen.has(e.id)){seen.add(e.id);rows.push(e);}};if(agenda){for(const row of agenda)if(!row.r.cancelled&&!row.r.paused&&row.total>row.paid)add({id:'obligation:'+row.r.id+':'+row.due,recordId:row.r.id,date:row.due,name:row.r.name,type:'expense',amount:row.total-row.paid,from:row.r.accountId||null,estimated:row.period?.billed==null,module:'schedules'});}else for(const r of reminders.filter(r=>!r.cancelled&&!r.paused))for(const date of root.MF_SCHEDULE_ENGINE.dueDates(root.MF_SCHEDULE_ENGINE.fromReminder(r),from,to,1000)){const version=root.MF_OBLIGATION_PARTS.version(r,date)||{total:r.amount},period=preferences.periods?.find(p=>p.id==='due:'+r.id+':'+date),total=period?.billed??period?.estimated??version.total,paid=(period?.baselinePaid||0)+book.bank.events.filter(e=>e.obligationId===r.id&&e.dueDate===date).reduce((n,e)=>n+e.amount,0);if(total>paid)add({id:'obligation:'+r.id+':'+date,recordId:r.id,date,name:r.name,type:'expense',amount:total-paid,from:r.accountId||null,estimated:period?.billed==null,module:'schedules'});}
 for(const e of w.expected.filter(x=>!x.cancelled)){const dates=e.frequency==='monthly'?Array.from({length:e.terms||120},(_,i)=>monthDate(e.date,i)):[e.date];for(const date of dates){if(book.bank.events.some(x=>x.expectedId===e.id&&x.expectedDate===date))continue;add({...e,id:'expected:'+e.id+':'+date,recordId:e.id,date,name:e.name||e.concept,module:'calendar',estimated:e.confirmed!==true});}}

@@ -4,6 +4,21 @@ s=O.collect(s,{id:'pay',key:'pay',date,loanId:'loan',accountId:'dest',principal:
 const before=structuredClone(s);s=O.reconcile(s,{id:'rec',key:'rec',date,targetId:'cash',actual:95000,kind:'difference',apply:true,reason:'Diferencia real revisada y justificada'},E,MF_BANK);assert.equal(MF_BANK.balance(s.bank,'cash'),95000);assert.equal(E.totals(s).expense,E.totals(before).expense);assert.equal(O.workspace(s).reconciliations[0].difference,-5000);assert.throws(()=>O.saveWorkspace(s,O.fresh(),E));
 s=E.addLoan(s,{id:'borrowed',name:'Recibido',original:300000,principal:300000,terms:3,paidTerms:0});s=E.postDebt(s,{id:'agreement',key:'agreement',date,kind:'loan_restructure',loanId:'borrowed',amount:50000,targetPrincipal:250000,confirmed:true,reason:'Acuerdo real sin salida ficticia de efectivo'}).state;assert.equal(s.debt.loans[0].principal,250000);assert.equal(MF_BANK.balance(s.bank,'cash'),95000);E.check(s);
 const sim=O.simulate({principal:100001,terms:3,interest:0,insurance:0,management:0});assert.equal(sim.total,100001);assert.equal(sim.rows.reduce((n,x)=>n+x.capital,0),100001);assert.equal(O.monthDate('2028-01-31',1),'2028-02-29');
+const annualEquivalent=(1.01**12-1)*100;
+const plan=O.simulate({principal:100001,terms:3,method:'fixed',rate:1,firstDue:'2028-01-31'});
+const annual=O.simulate({principal:100001,terms:3,method:'fixed',rate:annualEquivalent,unit:'EA',firstDue:'2028-01-31'});
+assert.deepEqual(annual.rows,plan.rows);
+assert.equal(plan.rows[0].total,plan.rows[1].total);
+assert.equal(plan.rows.at(-1).remaining,0);
+assert.equal(plan.rows[1].date,'2028-02-29');
+assert.equal(plan.rows.reduce((sum,row)=>sum+row.capital,0),100001);
+assert.equal(O.simulate({principal:120,terms:2,interest:5,method:'zero'}).total,120);
+const manualPlan=O.simulate({principal:120,terms:2,method:'manual',manual:'40, 5\n80, 2',other:3});
+assert.equal(manualPlan.total,133);
+assert.equal(manualPlan.rows.at(-1).remaining,0);
+assert.throws(()=>O.simulate({principal:120,terms:2,method:'manual',manual:'40, 5\n79,2'}),/exactamente/);
+assert.throws(()=>O.simulate({principal:120,terms:2,rate:'tasa inválida'}),/tasa efectiva/);
+console.log('PASS financial simulation: EA/EM equivalence, fixed payment, zero interest, dated installments, manual plan and rejected undersum');
 const forecast=O.forecast(s,[{id:'a',date,type:'transfer',amount:50000,from:'cash',to:'dest'},{id:'b',date,type:'expense',amount:1000000,from:'cash',estimated:true}]);assert.equal(forecast.entries,0);assert.equal(forecast.exits,1000000);assert(forecast.rows[1].insufficient);assert.equal(O.forecast(s,[{id:'a',date,type:'transfer',amount:50000,from:'cash',to:'dest'}]).initial,O.forecast(s,[{id:'a',date,type:'transfer',amount:50000,from:'cash',to:'dest'}]).final);console.log('PASS receivable principal vs income, partial collection, loss without cash, idempotency, justified reconciliation, loan agreement, exact installments and consolidated-transfer projection');
 
 

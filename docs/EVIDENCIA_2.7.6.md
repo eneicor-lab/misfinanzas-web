@@ -1,0 +1,70 @@
+# Evidencia de la candidata 2.7.6
+
+Esta matriz complementa requirements-276.json. «Evidencia parcial» indica el comportamiento observado y deja pendiente la aceptación del requisito completo.
+
+| Requisito | Grupo | Verificación observada |
+| --- | --- | --- |
+| AYU-01 | Ayuda y manual | Centro de ayuda integrado en navegador |
+| AYU-02 | Ayuda y manual | Búsqueda de Coomeva en el Centro de ayuda |
+| AYU-03 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-04 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-05 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-06 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-07 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-08 | Ayuda y manual | Manual HTML descargable desde el navegador |
+| AYU-09 | Ayuda y manual | Contenido de ayuda y manual generado desde la misma fuente versionada |
+| AYU-10 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-11 | Ayuda y manual | Ayuda web recargada sin conexión. Validación Android específica pendiente. |
+| AYU-12 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-13 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-14 | Ayuda y manual | Pendiente de evidencia individual |
+| AYU-15 | Ayuda y manual | Pendiente de evidencia individual |
+| ASI-01 | Asistentes guiados | Pendiente de evidencia individual |
+| ASI-02 | Asistentes guiados | Pendiente de evidencia individual |
+| ASI-03 | Asistentes guiados | Pendiente de evidencia individual |
+| ASI-04 | Asistentes guiados | Pendiente de evidencia individual |
+| ASI-05 | Asistentes guiados | Pendiente de evidencia individual |
+| ASI-06 | Asistentes guiados | Pendiente de evidencia individual |
+| ASI-07 | Asistentes guiados | Pendiente de evidencia individual |
+| GFI-01 | Gestión financiera | Pendiente de evidencia individual |
+| GFI-02 | Gestión financiera | Calendario visible en 360, 768 y 1366 píxeles. Caso funcional de programación ejecutado antes del fallo intermedio de movimientos. |
+| GFI-03 | Gestión financiera | Flujo proyectado y programación ejercitados en el tramo previo al fallo intermedio de movimientos. Vistas responsive en el recorrido final. |
+| GFI-04 | Gestión financiera | Pendiente de evidencia individual |
+| GFI-05 | Gestión financiera | Cierre mensual y revisión 1 en navegador |
+| OPE-01 | Operaciones | Búsqueda global y consulta del movimiento correspondiente |
+| OPE-02 | Operaciones | Creación de plantilla desde movimiento existente |
+| OPE-03 | Operaciones | Duplicación revisada desde un movimiento existente |
+| OPE-04 | Operaciones | Descarga Excel y prueba del contenido OOXML y CSV |
+| OPE-05 | Operaciones | Estado sin evidencia muestra «Sin verificar» y evita enlaces a consolas |
+| NOT-01 | Notificaciones Android | Notificación real publicada en emulador API 35 |
+| NOT-02 | Notificaciones Android | Pendiente de evidencia individual |
+| NOT-03 | Notificaciones Android | Pendiente de evidencia individual |
+| NOT-04 | Notificaciones Android | Pendiente de evidencia individual |
+| NOT-05 | Notificaciones Android | Tres acciones y navegación inmutable observadas en la notificación. Acción de lectura y cola cifrada ejercitadas. |
+| NOT-06 | Notificaciones Android | Pendiente de evidencia individual |
+| NOT-07 | Notificaciones Android | Visibilidad privada y contenido genérico del aviso en emulador |
+| NOT-08 | Notificaciones Android | Pendiente de evidencia individual |
+| NOT-09 | Notificaciones Android | Lectura en ambos sentidos en PostgreSQL/PostgREST aislados. El emulador verificó la cola cifrada aislada, ambos sentidos, reprogramación, resolución y cancelación. Sigue pendiente el recorrido en Android físico con conectividad real. |
+| NOT-10 | Notificaciones Android | Reinicio, reinstalación de la misma APK con firma original y restauración del aviso observados en emulador API 35. Actualización física desde 2.7.5 pendiente. |
+| NOT-11 | Notificaciones Android | Reintentos idempotentes y revisión persistente comprobados en aislado. Retirada nativa y permiso revocado/restablecido comprobados en emulador. |
+| NOT-12 | Notificaciones Android | Pendiente de evidencia individual |
+
+- [Recorrido web focalizado y servicios aislados](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46547823996)
+- [APK firmada y primera verificación nativa](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46548982299)
+- [Prueba de reinicio observada desde Android](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46551263081)
+- [Recuperación del respaldo del 30 de noviembre](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46383746825)
+
+## Financiación y préstamos otorgados
+
+| Criterios | Verificación y alcance pendiente |
+| --- | --- |
+| FIN-CRE-01–03 y FIN-CRE-08 | Hay importes por producto y por financiación. Quedan periodicidad/vigencia completa de cargos, tasas predeterminadas y ajustes individuales en contratos. |
+| FIN-CRE-04 y FIN-CRE-10 | El simulador calcula capital constante, cuota fija, cero interés y cuotas manuales con fechas y conversión EA/EM. Pendiente aplicar las modalidades al ciclo completo de contratos y proyecciones. |
+| FIN-CRE-05–07 y FIN-CRE-09 | Hay condiciones futuras, consolidación sin movimiento de efectivo y proyecciones con evidencia focalizada. Requieren validar el historial por cuota, todas las modalidades y la conciliación de estimaciones frente a cobros reales. |
+| FIN-PRE-01–10 | Desembolso, cobros parciales, discriminación de capital/interés y vigencias futuras probados en aislado. Pendientes los criterios detallados de beneficiarios, periodicidad, financiación y asignación de cobros por cuota. |
+| FIN-PRE-11–13 | La baja total por pérdida y su efecto patrimonial sin salida de efectivo tienen evidencia local. Pendientes confirmación y clasificación según catálogos, y recálculo individual de cuotas por condonación. |
+| FIN-PRE-14–17 | Faltan períodos de gracia, recuperaciones después del cierre, pausa por préstamo y antigüedad de cartera con historial por beneficiario. |
+| SEG-REC-01 | Recuperación cifrada desde Drive verificada en aislado para 18 tablas. El navegador bloquea la restauración que eliminaría historial reciente. |
+| SEG-BIO-01 y SEG-INT-01 | Se conserva la línea base de acceso biométrico y un estado interno sin enlaces a consolas en la prueba web. Pendiente aceptación física y cobertura individual de integración. |
+
+El titular confirmó la instalación de 022 en el proyecto existente. La web 2.7.5 corresponde al commit 9890a5a2712863ce70bdcf9be41795d530d5718a durante la verificación de esta candidata.
