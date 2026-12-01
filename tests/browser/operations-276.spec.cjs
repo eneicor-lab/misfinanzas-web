@@ -9,6 +9,22 @@ test('276 integrated changed flows: helpers, financing, planning, exports, recov
  await menu('Respaldos');const backupDownload=page.waitForEvent('download');await click('Descargar copia cifrada');const backup=await backupDownload;backupPath=test.info().outputPath('personal-before.json');await backup.saveAs(backupPath);const envelope=JSON.parse(fs.readFileSync(backupPath));expect(envelope.ciphertext).toBeTruthy();expect(fs.readFileSync(backupPath,'utf8')).not.toContain('Cuenta operaciones276');
  await click('Tarjetas y préstamos');await click('Prestar dinero');await fill('person','Persona ficticia276');await choose('#field-accountId','Cuenta operaciones276');await fill('amount',300000);await fill('terms',3);await fill('interest',10000);await save();await expect(page.locator('#content')).toContainText('Persona ficticia276');
  const loanCard=page.locator('section.card').filter({has:page.getByRole('heading',{name:'Persona ficticia276',exact:true})});await loanCard.getByRole('button',{name:'Registrar cobro',exact:true}).click();await fill('principal',100000);await fill('interest',5000);await save();await expect(loanCard).toContainText('200.000');
+ const loanNotice=()=>page.evaluate(async()=>{
+  const book=await MF_BOOK_SESSION.get('book');
+  const entry=book.payload.bank.workspace?.receivables.find(l=>l.person==='Persona ficticia276');
+  if(!entry)return null;
+  const shared=await MF_BOOK_SESSION.get('notifications');
+  return shared?.payload.find(n=>n.id.startsWith('calendar:collection:'+entry.id+':')&&n.dueDate===entry.firstDue)||null;
+ });
+ await expect.poll(async()=>(await loanNotice())?.sourceInactive).toBe(false);
+ const dueBeforePause=(await loanNotice()).dueDate;
+ await loanCard.getByRole('button',{name:'Pausar recordatorios',exact:true}).click();
+ await expect.poll(async()=>(await loanNotice())?.sourceInactive).toBe(true);
+ await expect(loanCard).toContainText('200.000');
+ await loanCard.getByRole('button',{name:'Reactivar recordatorios',exact:true}).click();
+ await expect.poll(async()=>(await loanNotice())?.sourceInactive).toBe(false);
+ expect((await loanNotice()).dueDate).toBe(dueBeforePause);
+
  await click('Simular financiación');await click('Simular financiación');await fill('principal',100001);await fill('terms',3);await fill('interest',1000);await fill('insurance',500);await save();await expect(page.locator('#content')).toContainText('104.501');
  await click('Calendario');await click('Programar ingreso o gasto');await fill('name','Ingreso futuro ficticio276');await fill('amount',40000);await choose('#field-to','Cuenta operaciones276');await save();await expect(page.locator('#content')).toContainText('Ingreso futuro ficticio276');await click('Flujo proyectado');await expect(page.locator('#content')).toContainText('Saldo inicial real');await expect(page.locator('#content')).toContainText('Ingreso futuro ficticio276');
  await click('Cuentas');await click('Conciliar saldos');await page.locator('#field-targetId').selectOption({label:'Cuenta operaciones276'});await fill('actual',1805000);await fill('reason','Comparación sintética sin ajustar movimientos');await save();await click('Historial de conciliaciones');await expect(page.locator('#content')).toContainText('Sin ajuste automático');
