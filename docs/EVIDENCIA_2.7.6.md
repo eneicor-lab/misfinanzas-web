@@ -45,7 +45,7 @@ Esta matriz complementa requirements-276.json. «Evidencia parcial» indica el c
 | NOT-07 | Notificaciones Android | Visibilidad privada y contenido genérico del aviso en emulador |
 | NOT-08 | Notificaciones Android | Pendiente de evidencia individual |
 | NOT-09 | Notificaciones Android | Lectura en ambos sentidos en PostgreSQL/PostgREST aislados. El emulador verificó la cola cifrada aislada, ambos sentidos, reprogramación, resolución y cancelación. Se corrigió además la persistencia de los avisos derivados al actualizar su fuente financiera. Sigue pendiente el recorrido en Android físico con conectividad real. |
-| NOT-10 | Notificaciones Android | Reinicio, reinstalación de la misma APK con firma original y restauración del aviso observados en emulador API 35. Actualización física desde 2.7.5 pendiente. |
+| NOT-10 | Notificaciones Android | Reinicio, reinstalación de la misma APK con firma original y restauración del aviso observados en emulador API 35. Actualización sobre 2.7.5 y acceso confirmados en emulador 46646432565. Aceptación física pendiente. |
 | NOT-11 | Notificaciones Android | Reintentos idempotentes y revisión persistente comprobados en aislado. Retirada nativa y permiso revocado/restablecido comprobados en emulador. |
 | NOT-12 | Notificaciones Android | Prueba nativa en emulador 46551263081 con inspección de NotificationManager. |
 
@@ -79,3 +79,10 @@ El recorrido con Auth/PostgREST aislados [46637372381](https://github.com/eneico
 | SEG-BIO-01 y SEG-INT-01 | Se conserva la línea base de acceso biométrico y un estado interno sin enlaces a consolas en la prueba web. Pendiente aceptación física y cobertura individual de integración. |
 
 El titular confirmó la instalación de 022 en el proyecto existente. La web 2.7.5 corresponde al commit 9890a5a2712863ce70bdcf9be41795d530d5718a durante la verificación de esta candidata.
+
+## Revisión firmada para aceptación
+
+- Fuente de aplicación cce786222754dddfb09b8d53d569c30d47442cd1. APK SHA-256 6849a230c57956b345fb4096760dfc0e77de72430013692865976776bdb6c102.
+- [Finanzas aisladas y compilación de la APK firmada](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46645133657). El primer recorrido agotó el tiempo de captura de la pantalla inicial.
+- [Actualización sobre la 2.7.5 y pantalla de inicio de sesión](https://github.com/eneicor-lab/misfinanzas-web/actions/runs/46646432565). Se reutilizó la misma APK, se conservó la identidad del paquete y se verificó el arranque en emulador.
+- [Guía única del titular](ACEPTACION_TITULAR.md). Los recorridos en teléfono físico y los criterios con evidencia parcial no se marcan como aceptados.
