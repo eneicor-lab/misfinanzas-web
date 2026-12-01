@@ -343,24 +343,29 @@ function budget(){form('Nuevo presupuesto',[field('category','Categoría','selec
 function goal(){form('Nueva meta',[field('name','Nombre'),field('accountId','Cuenta','select','',accountOptions()),field('target','Objetivo COP','number','')],d=>save('planning',P.addGoal(read('planning'),{...d,id:uid()})));}
 function reserve(){form('Nueva reserva',[field('name','Nombre'),field('accountId','Cuenta','select','',accountOptions()),field('amount','Importe COP','number',''),{...field('goalId','Meta opcional','select','',[['','Sin meta'],...read('planning').goals.map(g=>[g.id,g.name])]),required:false}],d=>save('planning',P.reserve(read('planning'),{...d,id:uid()},balances())));}
 const pages=[['home','Inicio'],['movements','Movimientos'],['planning','Planificación'],['accounts','Cuentas'],['credit','Tarjetas y préstamos'],['schedules','Obligaciones y suscripciones'],['catalogs','Categorías y beneficiarios'],['reports','Indicadores'],['calendar','Calendario'],['forecast','Flujo proyectado']];
-const nativeMore=el('details',undefined,'native-more');
-if(window.MF_NATIVE){
- nativeMore.append(el('summary','Más'));
- nativeMore.append(el('div',undefined,'native-more-links'));
+const mobilePrimary=new Set(['home','movements','planning']);
+function menuIcon(kind){
+ const paths={home:'<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',movements:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 9h8m-8 5h8m-5-8-3 3 3 3m2 0 3 3-3 3"/>',planning:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3v3m6-3v3m-6 7 2 2 4-4"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',credit:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',schedules:'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 10h16"/>',accounts:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18m-4 5h2"/>',catalogs:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8m-8 5h8"/>',reports:'<path d="M4 20V11m5 9V5m5 15v-8m5 8V8"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.7 2.7 0 0 1 5.3 1c0 2-2.8 2-2.8 4m0 3v.5"/>'};
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.8');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.innerHTML=paths[kind]||paths.more;return svg;
 }
-for(const [index,[id,title]]of pages.entries()){
- const b=button(title,()=>navigate(id));
- b.dataset.view=id;
- if(window.MF_NATIVE&&index>=3)nativeMore.lastElementChild.append(b);
- else $('navigation').append(b);
+function mobileNavigationButton(id,label,iconName){const b=button('',()=>navigate(id));b.dataset.view=id;b.classList.add('mobile-navigation-button');b.append(menuIcon(iconName||id),el('span',label));return b;}
+const nativeMore={open:false};
+for(const [id,title] of pages){
+ if(window.MF_NATIVE){if(mobilePrimary.has(id))$('navigation').append(mobileNavigationButton(id,id==='planning'?'Planes':title,id));}
+ else{const b=button(title,()=>navigate(id));b.dataset.view=id;$('navigation').append(b);}
 }
-if(window.MF_NATIVE)$('navigation').append(nativeMore);
+if(window.MF_NATIVE)$('navigation').append(mobileNavigationButton('more','Más','more'));
+function renderMobileMore(target){
+ target.dataset.screen='more';target.append(el('p','Consulta tus opciones y configuraciones.','muted'));
+ const groups=[['Tus finanzas',[['accounts','Cuentas','accounts'],['credit','Tarjetas de crédito y préstamos','credit'],['schedules','Obligaciones y suscripciones','schedules'],['catalogs','Beneficiarios y categorías','catalogs'],['planning','Metas y reservas','planning'],['reports','Indicadores y gráficos','reports']]],['Herramientas',[['notifications','Notificaciones','schedules'],['reports','Reportes','reports'],['preferences','Configuración','settings'],['help','Ayuda y asistentes','help'],['about','Acerca de','help']]]];
+ for(const [name,items] of groups){target.append(el('h2',name));const section=el('section',undefined,'mobile-more-list');for(const [id,label,iconName] of items){const b=button('',()=>navigate(id),'mobile-more-item');b.append(menuIcon(iconName),el('span',label),el('span','›','mobile-more-chevron'));section.append(b);}target.append(section);}
+}
 function navigate(next){view=next;nativeMore.open=false;$('userMenu').open=false;render();window.scrollTo({top:0,left:0,behavior:'instant'});}
 document.querySelectorAll('#userMenu [data-view]').forEach(b=>b.onclick=()=>navigate(b.dataset.view));
-function render(){if(!ready||locked)return;if(window.MF_NATIVE)void consumeNativeRoute();const target=$('content');target.replaceChildren();$('pageTitle').textContent=pages.find(p=>p[0]===view)?.[1]||({profile:'Mi perfil',backups:'Respaldos',preferences:'Preferencias',security:'Seguridad y acceso',notifications:'Notificaciones',help:'Centro de ayuda',about:'Acerca de',search:'Buscar información',exports:'Exportar información',status:'Estado de funcionamiento',setup:'Configuración inicial',templates:'Plantillas',reconciliations:'Conciliaciones', 'monthly-close':'Cierre mensual','finance-simulator':'Simulador de financiación'}[view]||'MisFinanzas');for(const b of document.querySelectorAll('#navigation button'))b.setAttribute('aria-current',b.dataset.view===view?'page':'false');
+function render(){if(!ready||locked)return;if(window.MF_NATIVE)void consumeNativeRoute();const target=$('content');target.replaceChildren();$('pageTitle').textContent=pages.find(p=>p[0]===view)?.[1]||({profile:'Mi perfil',backups:'Respaldos',preferences:'Preferencias',security:'Seguridad y acceso',notifications:'Notificaciones',help:'Centro de ayuda',about:'Acerca de',search:'Buscar información',exports:'Exportar información',status:'Estado de funcionamiento',setup:'Configuración inicial',templates:'Plantillas',reconciliations:'Conciliaciones', 'monthly-close':'Cierre mensual','finance-simulator':'Simulador de financiación',more:'Más'}[view]||'MisFinanzas');for(const b of document.querySelectorAll('#navigation button'))b.setAttribute('aria-current',(b.dataset.view===view||(window.MF_NATIVE&&b.dataset.view==='more'&&!mobilePrimary.has(view)))?'page':'false');
  const s=state(),bs=balances(),cat=read('catalogs'),plan=read('planning'),month=today().slice(0,7),total=E.totals(s,month),accountName=id=>s.bank.accounts[id]?.name||'—';
  const pageHelp=button('Ayuda de esta pantalla',()=>{const topic=MF_HELP_CONTENT.topics.find(t=>t.module===view);if(topic)MF_HELP.contextual('',{topicId:topic.id});else navigate('help');},'secondary module-help');target.append(pageHelp);if(opsUI().renderPage(view,target))return;if(view!=='home')opsUI().renderExtra(view,target);if(view==='status'){renderOperationalStatus(target);return;}if(view==='help'){MF_HELP.render(target,{navigate});return;}
- if(view==='home'){renderDashboard(target);opsUI().renderExtra(view,target);
+ if(view==='more'&&window.MF_NATIVE){renderMobileMore(target);return;}if(view==='home'){renderDashboard(target);opsUI().renderExtra(view,target);
  }else if(view==='reports'){renderReports(target);
  }else if(view==='accounts'){renderAccounts(target);
  }else if(view==='movements'){renderMovements(target);
