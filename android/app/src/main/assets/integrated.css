@@ -143,3 +143,16 @@ html:not(.native-app) #navigation button[aria-current=page] svg{color:inherit;}
 .header-quick-actions button:hover,.header-quick-actions button:focus-visible{background:#ffffff23;}
 .header-quick-actions svg{width:23px;height:23px;stroke-linecap:round;stroke-linejoin:round;}
 .native-app .header-quick-actions{display:none;}
+
+/* Compact web breakpoints: avoid overflowing the document in 360px calendars. */
+@media(max-width:760px){
+ html:not(.native-app) #application > header{gap:.35rem;min-width:0;}
+ html:not(.native-app) .header-quick-actions{display:none;}
+ html:not(.native-app) #application > header .identity{min-width:0;flex:0 1 auto;}
+ html:not(.native-app) #application > header .identity strong{white-space:nowrap;font-size:.85rem;}
+ html:not(.native-app) #application > header #userMenu{min-width:0;flex:0 1 115px;}
+ html:not(.native-app) #application > header #userIdentity{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+ html:not(.native-app) #navigation{max-width:100vw;min-width:0;overflow-x:auto;}
+ .table-scroll{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;}
+ .table-scroll table{min-width:620px;}
+}
