@@ -352,7 +352,7 @@ function mobileNavigationButton(id,label,iconName){const b=button('',()=>navigat
 const nativeMore={open:false};
 for(const [id,title] of pages){
  if(window.MF_NATIVE){if(mobilePrimary.has(id))$('navigation').append(mobileNavigationButton(id,id==='planning'?'Planes':title,id));}
- else{const b=button(title,()=>navigate(id));b.dataset.view=id;$('navigation').append(b);}
+ else{const b=button(title,()=>navigate(id));b.dataset.view=id;b.prepend(menuIcon(id));$('navigation').append(b);}
 }
 if(window.MF_NATIVE)$('navigation').append(mobileNavigationButton('more','Más','more'));
 function renderMobileMore(target){
