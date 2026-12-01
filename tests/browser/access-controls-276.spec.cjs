@@ -1,7 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const {fresh}=require('../make-book-fixture.cjs');
 test('password visibility and logout from the lock screen on both platforms',async({page})=>{
- test.setTimeout(120000);
+ test.setTimeout(45000);
  const android=/^(android|mobile)/.test(test.info().project.name);
  if(android)await page.addInitScript(()=>{
   window.MF_NATIVE={postMessage(raw){
