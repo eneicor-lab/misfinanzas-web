@@ -13,7 +13,32 @@ function validate(book){const w=book.bank.workspace;if(!w)return;const lists=['r
  }else if(!text(e.reason)||e.reason.trim().length<15)fail('Explica la baja del capital');}for(const r of w.reconciliations){money(r.registered);money(r.actual);if(r.difference!==r.actual-r.registered||!text(r.reason))fail('Conciliación inconsistente');}for(const e of w.expected){money(e.amount,true);if(!['income','expense','transfer','collection'].includes(e.type))fail('Proyección inválida');}return w;}
 function appendOnly(before,after){if(!before)return;if(!after)fail('No se puede eliminar el historial de gestión');for(const k of ['receivableEvents','reconciliations','audit','closes','contracts'])for(const old of before[k]||[]){const next=after[k]?.find(x=>x.id===old.id);if(JSON.stringify(next)!==JSON.stringify(old))fail('Los registros financieros y de auditoría no se reescriben');}for(const old of before.receivables||[]){const next=after.receivables?.find(x=>x.id===old.id);if(!next||['original','accountId','cashId','person','date'].some(k=>next[k]!==old[k]))fail('La base del préstamo se conserva');for(const v of old.versions||[])if(JSON.stringify(v)!==JSON.stringify(next.versions?.find(n=>n.id===v.id)))fail('Las condiciones históricas no se reescriben');}}
 function operation(book,p,engine,bank,apply){const w=workspace(book),old=w.audit.find(x=>x.key===p.key);if(!text(p.id)||!text(p.key))fail('Identificador de operación requerido');if(!root.MF_SAFETY.dateOK(p.date)||p.date>root.MF_SAFETY.today())fail('La operación requiere una fecha válida no futura');if(old){if(JSON.stringify(old.request)!==JSON.stringify(p))fail('Identificador reutilizado con otros datos');return clone(book);}const b=clone(book.bank);b.workspace=w;apply(b,w);b.workspace.audit.push({id:p.id,key:p.key,date:p.date,request:clone(p)});return engine.replaceBank(book,b);}
-function lend(book,p,engine,bank){return operation(book,p,engine,bank,(b,w)=>{money(p.amount,true);if(!b.accounts[p.accountId]||b.accounts[p.accountId].hidden)fail('Selecciona una cuenta visible');if(!text(p.person)||!Number.isInteger(p.terms)||p.terms<1||p.terms>600)fail('Revisa beneficiario y cuotas');const cashId=p.id+':capital';const next=bank.post(b,{id:cashId,key:p.key+':capital',type:'expense',date:p.date,from:p.accountId,amount:p.amount,concept:('Préstamo a '+p.person).slice(0,100),thirdParty:p.person,financialClass:'receivable_principal',receivableId:p.id});Object.assign(b,next.state);w=b.workspace;w.receivables.push({id:p.id,original:p.amount,accountId:p.accountId,cashId,person:p.person,date:p.date,terms:p.terms,firstDue:p.firstDue,interestPerInstallment:money(p.interest||0),versions:[]});});}
+function lend(book, p, engine, bank) {
+    return operation(book, p, engine, bank, (b, w) => {
+        money(p.amount, true);
+        if (!b.accounts[p.accountId] || b.accounts[p.accountId].hidden) fail('Selecciona una cuenta visible');
+        if (!text(p.person) || !Number.isInteger(p.terms) || p.terms < 1 || p.terms > 600)
+            fail('Revisa beneficiario y cuotas');
+        if (!root.MF_SAFETY.dateOK(p.firstDue) || p.firstDue < p.date)
+            fail('El primer cobro no puede preceder al desembolso');
+        const frequency = p.frequency || 'monthly';
+        const firstDue = p.firstDue;
+        if (frequency !== 'monthly') root.MF_SCHEDULE_ENGINE.fromReminder({id:p.id,date:firstDue,type:frequency});
+        const cashId = p.id + ':capital';
+        const next = bank.post(b, {
+            id:cashId,key:p.key+':capital',type:'expense',date:p.date,from:p.accountId,amount:p.amount,
+            concept:(p.concept || 'Préstamo a '+p.person).slice(0,100),thirdParty:p.person,
+            financialClass:'receivable_principal',receivableId:p.id,
+        });
+        Object.assign(b, next.state);
+        b.workspace.receivables.push({
+            id:p.id,original:p.amount,accountId:p.accountId,cashId,person:p.person,personId:p.personId||null,
+            concept:p.concept||'',observations:p.observations||'',date:p.date,terms:p.terms,firstDue,frequency,
+            notificationsEnabled:p.notificationsEnabled!==false,interestPerInstallment:money(p.interest||0),versions:[],
+        });
+    });
+}
+
 function collect(book,p,engine,bank){return operation(book,p,engine,bank,(b,w)=>{money(p.principal);money(p.interest||0);if(!p.principal&&!p.interest)fail('Indica un cobro');if(p.principal>pending(w,p.loanId))fail('El capital supera el saldo pendiente');if(!b.accounts[p.accountId]||b.accounts[p.accountId].hidden)fail('Selecciona destino visible');const person=w.receivables.find(x=>x.id===p.loanId).person;for(const [suffix,amount,classification,category]of [['capital',p.principal,'receivable_principal','Capital de préstamo'],['interest',p.interest||0,'receivable_interest','Intereses recibidos']])if(amount){const next=bank.post(b,{id:p.id+':'+suffix,key:p.key+':'+suffix,type:'income',date:p.date,to:p.accountId,amount,concept:('Cobro a '+person).slice(0,100),thirdParty:person,financialClass:classification,category,receivableId:p.loanId});Object.assign(b,next.state);}b.workspace.receivableEvents.push({...p,type:'receipt'});});}
 function forgive(book,p,engine,bank){return operation(book,p,engine,bank,(b,w)=>{money(p.principal,true);if(!['gift','loss'].includes(p.type)||!text(p.reason)||p.reason.trim().length<15||p.principal>pending(w,p.loanId))fail('Revisa motivo y capital a dar de baja');w.receivableEvents.push({...p,interest:0});});}
 function recoverableCapital(w, loanId) {
@@ -112,6 +137,9 @@ function receivableSchedule(w, loan, asOf = root.MF_SAFETY.today()) {
         const terms = version.terms || loan.terms;
         const first = version.firstDue || loan.firstDue;
         const principal = i === active ? (version.principalAtChange || loan.original) : remaining;
+        const frequency = version.frequency || loan.frequency || 'monthly';
+        const schedule = frequency === 'monthly' ? null
+            : root.MF_SCHEDULE_ENGINE.fromReminder({id:loan.id,date:first,type:frequency});
         const plan = simulate({principal, terms, interest: version.interestPerInstallment || 0, firstDue: first});
         const receipts = events.filter(event => event.type === 'receipt');
         let unallocated = i === active
@@ -119,7 +147,7 @@ function receivableSchedule(w, loan, asOf = root.MF_SAFETY.today()) {
                 .reduce((sum, event) => sum + event.principal, 0)
             : 0;
         for (const instalment of plan.rows) {
-            const date = instalment.date;
+            const date = schedule ? root.MF_SCHEDULE_ENGINE.occurrenceAt(schedule,instalment.installment-1) : instalment.date;
             if (date < version.from || next && date >= next.from) continue;
             const paid = receipts.filter(event => event.dueDate === date)
                 .reduce((sum, event) => sum + event.principal, 0);
@@ -132,7 +160,7 @@ function receivableSchedule(w, loan, asOf = root.MF_SAFETY.today()) {
             rows.push({id: 'collection:' + loan.id + ':' + date, recordId: loan.id, date,
                 name: 'Cobro: ' + loan.person, type: 'collection', amount: capital + instalment.interest,
                 capital, interest: instalment.interest, to: version.collectionAccount || loan.accountId,
-                estimated: true, module: 'credit', notificationsPaused: w.notificationRules?.[loan.id]?.paused === true});
+                estimated: true, module: 'credit', notificationsPaused: w.notificationRules?.[loan.id]?.paused ?? loan.notificationsEnabled === false});
         }
     }
     return rows;

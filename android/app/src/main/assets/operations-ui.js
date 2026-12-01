@@ -4,7 +4,31 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
  function select(label,value,options,change){const l=el('label',label),input=el('select');input.setAttribute('aria-label',label);for(const [id,name]of options){const o=el('option',name);o.value=id;input.append(o);}input.value=value;input.onchange=()=>change(input.value);l.append(input);return l;}
  function horizon(){return new Date(Date.parse(today()+'T12:00:00Z')+forecastDays*86400000).toISOString().slice(0,10);}
  function calendarRows(from,to){return O.calendar({book:state(),reminders:read('reminders'),preferences:read('preferences'),from,to,agenda:C.agendaRows({from,to})});}
- function grant(){form('Préstamo otorgado',[field('person','Persona que recibe el préstamo'),field('accountId','Cuenta de salida','select','',accountOptions()),field('date','Fecha de entrega','date',today()),field('amount','Capital COP','number',''),{...field('terms','Cuotas','number',1),min:1,max:600},field('firstDue','Primer cobro','date',today()),field('interest','Interés por cuota COP; puede ser cero','number',0)],async d=>{if(d.firstDue<d.date)throw Error('El primer cobro no puede preceder a la entrega');if(!confirm('Se registrará la salida real del capital y una cuenta por cobrar; no será gasto ordinario. ¿Confirmas?'))return;await commit(s=>O.lend(s,request(d),E,MF_BANK));});}
+ const paymentFrequencies=[['weekly','Semanal'],['monthly','Mensual'],['bimonthly','Bimestral'],
+  ['quarterly','Trimestral'],['semiannual','Semestral'],['yearly','Anual']];
+ function grant() {
+  const people=read('catalogs').people.filter(person=>person.active!==false);
+  form('Préstamo otorgado',[
+   {...field('person','Persona que recibe el préstamo'),suggestions:people.map(person=>person.name||person)},
+   field('concept','Concepto','text','Préstamo otorgado'),
+   field('accountId','Cuenta de salida','select','',accountOptions()),
+   field('date','Fecha de entrega','date',today()),
+   field('amount','Capital COP','number',''),
+   {...field('terms','Cuotas','number',1),min:1,max:600},
+   field('frequency','Periodicidad','select','monthly',paymentFrequencies),
+   field('firstDue','Primer cobro','date',today()),
+   field('interest','Interés por cuota COP; puede ser cero','number',0),
+   field('notificationsEnabled','Recordatorios','select','yes',[['yes','Activados'],['no','Pausados']]),
+   {...field('observations','Observaciones','textarea',''),required:false}
+  ],async data=>{
+   if(data.firstDue<data.date)throw Error('El primer cobro no puede preceder a la entrega');
+   if(!confirm('Se registrará la salida real del capital y una cuenta por cobrar. ¿Confirmas?'))return;
+   const person=C.ensureBeneficiary(data.person);
+   await commit(book=>O.lend(book,request({...data,person:person.name,personId:person.id,
+    notificationsEnabled:data.notificationsEnabled==='yes'}),E,MF_BANK));
+  });
+ }
+
  function collect(loan){form('Registrar cobro del préstamo',[field('accountId','Cuenta de ingreso','select',loan.accountId,accountOptions()),field('date','Fecha real del cobro','date',today()),field('principal','Capital cobrado COP','number',O.pending(w(),loan.id)),field('interest','Interés cobrado COP','number',0),{...field('dueDate','Cuota que cubre (opcional)','date',''),required:false}],async d=>{await commit(s=>O.collect(s,request({...d,loanId:loan.id}),E,MF_BANK));});}
  function forgive(loan){form('Cerrar o reducir préstamo sin cobro',[field('type','Tratamiento','select','gift',[['gift','Regalo o condonación'],['loss','Pérdida']]),field('principal','Capital a dar de baja COP','number',O.pending(w(),loan.id)),field('reason','Motivo detallado; mínimo 15 caracteres'),field('date','Fecha','date',today())],async d=>{if(!confirm('Esta baja reduce lo pendiente sin registrar efectivo recibido. Se conservará en el historial. ¿Confirmas?'))return;await commit(s=>O.forgive(s,request({...d,loanId:loan.id}),E,MF_BANK));});}
  function recoverClosedLoan(loan, available) {
@@ -22,6 +46,7 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
    field('from','Aplicar desde','date',nextDay),
    field('firstDue','Primer cobro del nuevo plan','date',current.firstDue>nextDay?current.firstDue:nextDay),
    {...field('terms','Cuotas futuras','number',current.terms),min:1,max:600},
+   field('frequency','Periodicidad futura','select',current.frequency||loan.frequency||'monthly',paymentFrequencies),
    field('interestPerInstallment','Interés por cuota COP','number',current.interestPerInstallment||0),
    field('collectionAccount','Cuenta de cobro','select',current.collectionAccount||loan.accountId,accountOptions()),
    field('kind','Tipo de cambio','select','terms',[
@@ -161,7 +186,7 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
    if(summary.agreement)card.append(el('p',
     (summary.agreement.fulfilled?'Acuerdo de pago cumplido':'Acuerdo de pago pendiente')+
     ' · capital pactado '+money(summary.agreement.target)+' · recibido '+money(summary.agreement.paid)));
-   const paused=rows.notificationRules?.[loan.id]?.paused===true;
+   const paused=rows.notificationRules?.[loan.id]?.paused??loan.notificationsEnabled===false;
    if(pending)card.append(actions(button('Registrar cobro',()=>collect(loan)),
     button('Condiciones futuras',()=>receivableTerms(loan),'secondary'),
     button('Regalo, condonación o pérdida',()=>forgive(loan),'secondary'),

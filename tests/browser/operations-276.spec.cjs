@@ -8,6 +8,13 @@ test('276 integrated changed flows: helpers, financing, planning, exports, recov
  await click('Cuentas');await click('Nueva cuenta');await fill('name','Cuenta operaciones276');await fill('opening',2000000);await page.getByRole('button',{name:'Ayuda: Saldo inicial COP',exact:true}).click();await expect(page.locator('.context-help')).toBeVisible();await click('Volver al formulario');await expect(page.locator('#field-name')).toHaveValue('Cuenta operaciones276');await click('Usar asistente');await click('Continuar');await expect(page.locator('.guide-summary')).toContainText('Cuenta operaciones276');await click('Anterior');await expect(page.locator('#field-name')).toHaveValue('Cuenta operaciones276');await click('Continuar');await click('Confirmar y guardar');await expect(page.locator('#editDialog')).not.toBeVisible();
  await menu('Respaldos');const backupDownload=page.waitForEvent('download');await click('Descargar copia cifrada');const backup=await backupDownload;backupPath=test.info().outputPath('personal-before.json');await backup.saveAs(backupPath);const envelope=JSON.parse(fs.readFileSync(backupPath));expect(envelope.ciphertext).toBeTruthy();expect(fs.readFileSync(backupPath,'utf8')).not.toContain('Cuenta operaciones276');
  await click('Tarjetas y préstamos');await click('Prestar dinero');await fill('person','Persona ficticia276');await choose('#field-accountId','Cuenta operaciones276');await fill('amount',300000);await fill('terms',3);await fill('interest',10000);await save();await expect(page.locator('#content')).toContainText('Persona ficticia276');
+ await expect.poll(()=>page.evaluate(async()=>{
+  const book=(await MF_BOOK_SESSION.get('book')).payload;
+  const catalogs=(await MF_BOOK_SESSION.get('catalogs')).payload;
+  const loan=book.bank.workspace?.receivables.find(row=>row.person==='Persona ficticia276');
+  return Boolean(loan?.personId&&catalogs.people.some(person=>person.id===loan.personId));
+ })).toBe(true);
+
  const loanCard=page.locator('section.card').filter({has:page.getByRole('heading',{name:'Persona ficticia276',exact:true})});await loanCard.getByRole('button',{name:'Registrar cobro',exact:true}).click();await fill('principal',100000);await fill('interest',5000);await save();await expect(loanCard).toContainText('200.000');
  const loanNotice=()=>page.evaluate(async()=>{
   const book=await MF_BOOK_SESSION.get('book');
