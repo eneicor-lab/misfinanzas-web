@@ -1,0 +1,65 @@
+const {test,expect}=require('@playwright/test');
+const {fresh}=require('../make-book-fixture.cjs');
+test('Acceptance: internal hide dialog, beneficiary classification, TC in expenses and loan distinction',async({page})=>{
+ test.setTimeout(65000);
+ const mobile=test.info().project.name==='mobile';
+ if(mobile)await page.addInitScript(()=>{window.MF_NATIVE={postMessage(raw){const {id}=JSON.parse(raw);queueMicrotask(()=>window.MF_NATIVE.onmessage({data:JSON.stringify({id})}));}};});
+ const data={book:{revision:1,payload:structuredClone(fresh)},catalogs:{revision:1,payload:{categories:[{id:'family',name:'Familia',type:'Gasto',parent:null,active:true}],people:[],bills:[]}}};
+ const owner='11111111-1111-4111-8111-111111111111';
+ await page.route('https://yjzgpspxvmimduuemxms.supabase.co/**',route=>{
+  const req=route.request(),u=new URL(req.url());let value;
+  if(u.pathname==='/auth/v1/token')value={access_token:'synthetic-only',refresh_token:'synthetic-only',expires_in:3600,user:{id:owner,email:'qa@example.invalid',email_confirmed_at:'2026-01-01',updated_at:'2026-01-01'}};
+  else if(u.pathname==='/auth/v1/user')value={id:owner,email:'qa@example.invalid',email_confirmed_at:'2026-01-01',updated_at:'2026-01-01'};
+  else if(u.pathname.endsWith('/book_sync_contract'))value={version:1,protected:true,enabled:true,authorized:true};
+  else if(u.pathname.endsWith('/get_module_state')){const m=data[u.searchParams.get('p_module')];value=m?[m]:[];}
+  else if(u.pathname.endsWith('/put_module_state')){const body=req.postDataJSON();const current=data[body.p_module]?.revision||0;data[body.p_module]={revision:current+1,payload:body.p_payload};value=current+1;}
+  else if(u.pathname.endsWith('/release_status'))value={phase:'testing',test_mode:true,can_launch:true,test_owner:owner};
+  else if(u.pathname==='/auth/v1/logout')value={};
+  else return route.fulfill({status:404,json:{message:'Unexpected synthetic request'}});
+  return route.fulfill({status:200,json:value});
+ });
+ await page.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
+ await page.goto('/');
+ await page.locator('#email').fill('qa@example.invalid');
+ await page.locator('#password').fill('Synthetic+QA!12345');
+ await page.locator('#signIn').click();
+ await expect(page.locator('#application')).toBeVisible();
+ async function navigate(view,label){
+  if(mobile){
+   await page.locator('#navigation').getByRole('button',{name:'Más',exact:true}).click();
+   await page.locator('#content').getByRole('button',{name:new RegExp('^'+label)}).click();
+  }else await page.locator('#navigation').getByRole('button',{name:label,exact:true}).click();
+  await expect(page.locator('#pageTitle')).toHaveText(view);
+ }
+ await navigate('Beneficiarios','Beneficiarios');
+ await page.getByRole('button',{name:'Agregar beneficiario'}).click();
+ await page.locator('#field-name').fill('Hija sintética');
+ await page.locator('#field-categoryId').selectOption('family');
+ await page.locator('#saveRecord').click();
+ await expect(page.locator('#content')).toContainText('Familia');
+ await navigate('Tarjetas y préstamos','Tarjetas y préstamos');
+ await expect(page.locator('#content')).toContainText('Préstamos otorgados');
+ await page.getByRole('button',{name:'Nueva tarjeta',exact:true}).click();
+ await page.locator('#field-name').fill('TC sintética');
+ await page.locator('#field-limit').fill('90000');
+ await page.locator('#saveRecord').click();
+ await expect(page.getByRole('button',{name:'Editar tarjeta'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Intereses y cuota de manejo'})).toBeVisible();
+ if(mobile)await page.locator('#navigation').getByRole('button',{name:'Movimientos',exact:true}).click();
+ else await page.locator('#navigation').getByRole('button',{name:'Movimientos',exact:true}).click();
+ await page.getByRole('button',{name:'Gasto',exact:true}).click();
+ await page.locator('#field-from').selectOption({label:'Tarjeta de crédito · TC sintética'});
+ await page.locator('#field-concept').fill('Compra TC sintética');
+ await page.locator('#field-amount').fill('10000');
+ await page.locator('#field-terms').fill('2');
+ await page.locator('#saveRecord').click();
+ await expect(page.locator('#editDialog')).toBeHidden();
+ await navigate('Tarjetas y préstamos','Tarjetas y préstamos');
+ await expect(page.locator('#content')).toContainText('Compra TC sintética');
+ await expect(page.locator('#content')).toContainText('10.000');
+ await navigate('Cuentas','Cuentas');
+ await page.getByRole('button',{name:'Ocultar',exact:true}).first().click();
+ await expect(page.locator('dialog.mf-inline-confirm')).toBeVisible();
+ await page.locator('dialog.mf-inline-confirm').getByRole('button',{name:'Cancelar'}).click();
+ await expect(page.locator('dialog.mf-inline-confirm')).toHaveCount(0);
+});
