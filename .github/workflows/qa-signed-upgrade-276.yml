@@ -23,6 +23,9 @@ jobs:
       BUILD_RUN: ${{ inputs.build_run }}
     steps:
       - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Verify signed build for the selected revision
         run: |
           sdkmanager "build-tools;35.0.0"
