@@ -80,6 +80,23 @@ assert.deepEqual(E.postDebt(cardPaid,partial).state,cardPaid);
 assert.throws(()=>E.postDebt(cards,{...partial,id:'overpay',key:'overpay',capital:13000,amount:13150,
  allocations:[{purchaseId:'a',capital:13000,paidTerms:1,actualPrincipal:true}]}));
 console.log('PASS actual card principal, partial payment, cash and duplicate/rejected payment integrity');
+const manualTerms=O.workspace(cardPaid);
+manualTerms.contracts.push({id:'manual-a',targetId:'a',from:'2030-01-01',firstDue:'2030-01-01',method:'manual',
+ paidTermsAtChange:0,manualRows:[{capital:2000,interest:99},{capital:3500,interest:45},{capital:5000,interest:0}]});
+const manualBook=O.saveWorkspace(cardPaid,manualTerms,E);
+const manualCard=O.calendar({book:manualBook,reminders:[],preferences:{creditDates:{card:{cutDay:6,payDay:15}}},
+ from:'2030-01-01',to:'2030-03-31'}).filter(row=>row.id.startsWith('card_payment:'));
+assert.deepEqual(manualCard.map(row=>[row.capital,row.interest]),[[4000,99],[5500,45],[7000,0]]);
+assert.equal(manualCard.reduce((total,row)=>total+row.capital,0),16500);
+console.log('PASS manual purchase plan after partial collection, actual principal remains the sum of future capital');
+const adjustments=O.workspace(manualBook);
+adjustments.contracts.push({id:'adjust-installment',kind:'installment_interest',targetId:'a',dueDate:'2030-02-15',interest:125});
+const adjustedBook=O.saveWorkspace(manualBook,adjustments,E);
+const adjusted=O.calendar({book:adjustedBook,reminders:[],preferences:{creditDates:{card:{cutDay:6,payDay:15}}},
+ from:'2030-01-01',to:'2030-03-31'}).filter(row=>row.id.startsWith('card_payment:'));
+assert.deepEqual(adjusted.map(row=>[row.capital,row.interest]),[[4000,99],[5500,125],[7000,0]]);
+assert.equal(MF49_LEDGER.cardBalance(adjustedBook.debt.cards[0]),16500);
+console.log('PASS installment adjustment applies only on the selected due date and preserves debt');
 if(process.env.OPS_SNAPSHOT){
  const cardOnBook=E.addCard(s,{id:'card',name:'Tarjeta sintética',limit:100000});
  const seeded=E.postDebt(cardOnBook,{id:'purchase:a',key:'purchase:a',kind:'card_purchase',cardId:'card',

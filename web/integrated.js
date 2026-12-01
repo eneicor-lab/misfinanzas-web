@@ -119,7 +119,10 @@ function payDebt(product,kind){
    const paidTerms=data.paidTerms;
    if(!Number.isSafeInteger(paidTerms)||paidTerms<item.paid||paidTerms>item.terms)throw Error('Revisa el total de cuotas pagadas');
    const supplied=$('field-actualCapital').value!=='';
-   const actual=supplied||Object.hasOwn(item,'principalPaid');
+   const contractTerms=MF_OPERATIONS.workspace(state()).contracts
+    .filter(version=>version.kind!=='installment_interest'&&version.targetId===item.id&&version.from<=(data.dueDate||data.date))
+    .sort((a,b)=>b.from.localeCompare(a.from))[0];
+   const actual=supplied||Object.hasOwn(item,'principalPaid')||['fixed','manual'].includes(contractTerms?.method);
    if(actual&&!supplied)throw Error('Indica el capital real de este abono, incluso si es cero');
    if(actual){const contract=await api.operationsContract();if(!contract?.authorized||!contract.card_actual_principal)throw Error('El servidor aún no admite el registro de capital real de tarjetas');}
    p.capital=actual?actualCapital:MF49_LEDGER.outstanding(item)-(item.amount-MF_SAFETY.allocated(item.amount,paidTerms,item.terms));

@@ -208,8 +208,12 @@ function receivableSummary(w, loan, asOf = root.MF_SAFETY.today()) {
 }
 
 function contractOn(contracts, id, date) {
-    return contracts.reduce((latest, row) => row.targetId === id && row.from <= date &&
+    return contracts.reduce((latest, row) => row.kind!=='installment_interest' && row.targetId === id && row.from <= date &&
         (!latest || row.from >= latest.from) ? row : latest, null);
+}
+
+function installmentInterest(contracts,targetId,date,projected) {
+    return contracts.findLast(row=>row.kind==='installment_interest'&&row.targetId===targetId&&row.dueDate===date)?.interest ?? projected;
 }
 
 function chargeForDate(contract, date, includeManagement = true) {
@@ -258,15 +262,19 @@ for (const card of book.debt.cards) {
                     const terms = purchase.terms - purchase.paid - index;
                     const method = individual?.method || 'constant';
                     let allocated = Math.min(pending, paidAfter - paidBefore);
-                    if (Object.hasOwn(purchase,'principalPaid') || method !== 'constant') {
-                        const plan = simulate({principal:pending,terms,method,
+                    const manual=method==='manual'&&date>=individual.firstDue
+                        ? individual.manualRows?.[purchase.paid+index-individual.paidTermsAtChange] : null;
+                    if (manual) {
+                        allocated=terms===1 ? pending : Math.min(pending,manual.capital);
+                    } else if (Object.hasOwn(purchase,'principalPaid') || method !== 'constant') {
+                        const plan = simulate({principal:pending,terms,method:method==='manual'?'constant':method,
                             rate:rateContract?.interestBasis==='effective'?rateContract.rate:0,
                             unit:rateContract?.unit||'EM'});
                         allocated = plan.rows[0].capital;
                     }
                     pendingByPurchase.set(purchase.id,pending-allocated);
                     capital += allocated;
-                    interest += method==='zero' ? 0 : contractInterest(rateContract,pending);
+                    interest += installmentInterest(w.contracts,purchase.id,date,manual?.interest ?? (method==='zero' ? 0 : contractInterest(rateContract,pending)));
                     charges += chargeForDate(individual, date, false);
                 }
                 if (product?.interestBasis !== 'effective') interest += product?.interest || 0;
@@ -281,7 +289,7 @@ for (const card of book.debt.cards) {
     }
 }
 for (const loan of book.debt.loans.filter(row => !row.closed)) {
-    const versions = w.contracts.filter(contract => contract.targetId === loan.id && contract.firstDue && contract.from <= to)
+    const versions = w.contracts.filter(contract => contract.kind!=='installment_interest' && contract.targetId === loan.id && contract.firstDue && contract.from <= to)
         .sort((a, b) => a.from.localeCompare(b.from));
     let active = 0;
     versions.forEach((version, index) => { if (version.from <= root.MF_SAFETY.today()) active = index; });
@@ -295,10 +303,17 @@ for (const loan of book.debt.loans.filter(row => !row.closed)) {
         const plan = simulate({principal: remaining, terms, firstDue,
             rate: contract.interestBasis === 'effective' ? contract.rate : 0,
             unit: contract.unit || 'EM', interest: contract.interestBasis === 'effective' ? 0 : contract.interest || 0,
-            method: contract.method || 'constant'});
+            method: contract.method==='manual'?'constant':contract.method||'constant'});
         for (const row of plan.rows) {
             if (versions[index + 1] && row.date >= versions[index + 1].from) break;
+            const manual=contract.method==='manual' ? contract.manualRows?.[paidSince+row.installment-1] : null;
+            if (!remaining) break;
+            if (manual) {
+                row.capital=row.installment===terms ? remaining : Math.min(remaining,manual.capital);
+                row.interest=manual.interest;
+            }
             remaining -= row.capital;
+            row.interest=installmentInterest(w.contracts,loan.id,row.date,row.interest);
             const charges = chargeForDate(contract,row.date);
             add({id:'loan:'+loan.id+':'+row.date,recordId:loan.id,date:row.date,name:'Cuota: '+loan.name,
                 type:'expense',capital:row.capital,interest:row.interest,charges,
