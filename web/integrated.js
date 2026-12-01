@@ -223,13 +223,14 @@ function editCard(card){
  const balance=MF49_LEDGER.cardBalance(card);
  form('Editar tarjeta de crédito',[
   field('name','Nombre de la tarjeta','text',card.name),
-  {...field('limit','Cupo autorizado COP','number',card.limit??0),min:0}
+  field('limit','Cupo autorizado COP (vacío = sin límite)','text',card.limit===null?'':String(card.limit))
  ],async d=>{
-  if(!d.name.trim()||!Number.isSafeInteger(d.limit)||d.limit<balance)throw Error('Revisa el nombre y el cupo; no puede ser inferior a la deuda vigente.');
+  const limit=d.limit.trim()===''?null:Number(d.limit);
+  if(!d.name.trim()||(limit!==null&&(!Number.isSafeInteger(limit)||limit<balance)))throw Error('Revisa el nombre y el cupo; no puede ser inferior a la deuda vigente.');
   await commit(current=>{
    const debt=clone(current.debt),record=debt.cards.find(c=>c.id===card.id);
    if(!record)throw Error('La tarjeta cambió durante la edición');
-   record.name=d.name.trim();record.limit=d.limit;
+   record.name=d.name.trim();record.limit=limit;
    return E.check({...current,debt});
   });
  });
