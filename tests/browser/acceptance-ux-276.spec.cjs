@@ -66,6 +66,17 @@ test('Acceptance: internal hide dialog, beneficiary classification, TC in expens
  await navigate('Tarjetas y préstamos','Tarjetas y préstamos');
  await expect(page.locator('#content')).toContainText('Compra TC sintética');
  await expect(page.locator('#content')).toContainText('10.000');
+ await page.getByRole('button',{name:'Editar tarjeta',exact:true}).click();
+ await page.locator('#field-name').fill('TC sintética editada');
+ await page.locator('#field-limit').fill('120000');
+ await page.locator('#saveRecord').click();
+ await expect(page.locator('#editDialog')).toBeHidden();
+ const edited=await page.evaluate(()=>{
+  const s=MF_APP_STORE.read().state;
+  const c=s.debt.cards.find(c=>c.name==='TC sintética editada');
+  return {limit:c?.limit,capital:c?.purchases.reduce((n,p)=>n+p.amount,0),entries:s.debt.entries.filter(e=>e.kind==='card_purchase'&&e.name==='Compra TC sintética').length};
+ });
+ expect(edited).toEqual({limit:120000,capital:10000,entries:1});
  await navigate('Cuentas','Cuentas');
  await page.getByRole('button',{name:'Ocultar',exact:true}).first().click();
  await expect(page.locator('dialog.mf-inline-confirm')).toBeVisible();
