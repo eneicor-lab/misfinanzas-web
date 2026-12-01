@@ -106,6 +106,16 @@ assert.deepEqual(receivableRows.map(row=>[row.date,row.capital,row.interest]),
  [['2020-01-02',80000,100],['2020-01-09',200000,400],['2020-01-16',600000,0]]);
 assert.equal(O.pending(O.workspace(collected),'loan'),880000);
 console.log('PASS granted manual weekly plan, apportioned actual receipt and remaining interest');
+const fixedTerms=O.workspace(cardPaid);
+fixedTerms.contracts.push({id:'fixed-a',targetId:'a',from:'2030-01-01',firstDue:'2030-01-01',
+ method:'fixed',interestBasis:'effective',rate:1,unit:'EM'});
+const fixedBook=O.saveWorkspace(cardPaid,fixedTerms,E);
+const fixedCalendar=O.calendar({book:fixedBook,reminders:[],preferences:{creditDates:{card:{cutDay:6,payDay:15}}},
+ from:'2030-01-01',to:'2030-03-31'}).filter(row=>row.id.startsWith('card_payment:'));
+const standalone=O.simulate({principal:10500,terms:3,method:'fixed',rate:1}).rows;
+assert.deepEqual(fixedCalendar.map(row=>[row.capital-2000,row.interest]),
+ standalone.map(row=>[row.capital,row.interest]));
+console.log('PASS fixed card installments retain the original rounding schedule after a partial payment');
 if(process.env.OPS_SNAPSHOT){
  const cardOnBook=E.addCard(s,{id:'card',name:'Tarjeta sintética',limit:100000});
  const seeded=E.postDebt(cardOnBook,{id:'purchase:a',key:'purchase:a',kind:'card_purchase',cardId:'card',

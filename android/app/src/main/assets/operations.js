@@ -257,6 +257,7 @@ for (const card of book.debt.cards) {
     const dates = preferences.creditDates?.[card.id];
     if (!dates) continue;
     const start = from.slice(0, 7) + '-01';
+    const projectedPlans = new Map();
     const pendingByPurchase = new Map(card.purchases.map(purchase => [purchase.id, root.MF_SAFETY.outstanding(purchase)]));
     for (let index = 0; index < 600; index++) {
         const first = monthDate(start, index);
@@ -284,10 +285,16 @@ for (const card of book.debt.cards) {
                     if (manual) {
                         allocated=terms===1 ? pending : Math.min(pending,manual.capital);
                     } else if (Object.hasOwn(purchase,'principalPaid') || method !== 'constant') {
-                        const plan = simulate({principal:pending,terms,method:method==='manual'?'constant':method,
-                            rate:rateContract?.interestBasis==='effective'?rateContract.rate:0,
-                            unit:rateContract?.unit||'EM'});
-                        allocated = plan.rows[0].capital;
+                        const key=JSON.stringify([individual?.id,rateContract?.id,method]);
+                        let plan=projectedPlans.get(purchase.id);
+                        if(!plan||plan.key!==key){
+                            const simulation=simulate({principal:pending,terms,method:method==='manual'?'constant':method,
+                                rate:rateContract?.interestBasis==='effective'?rateContract.rate:0,
+                                unit:rateContract?.unit||'EM'});
+                            plan={key,rows:simulation.rows,next:0};
+                            projectedPlans.set(purchase.id,plan);
+                        }
+                        allocated=plan.rows[plan.next++].capital;
                     }
                     pendingByPurchase.set(purchase.id,pending-allocated);
                     capital += allocated;
