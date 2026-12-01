@@ -101,3 +101,14 @@ header .build-version::before { content: "v"; }
 .native-app .mobile-more-item svg { width:22px;height:22px;color:#087f87;flex:none; }
 .native-app .mobile-more-item span:nth-child(2) { flex:1; }
 .native-app .mobile-more-chevron { color:#7790a5;font-size:1.3rem; }
+
+/* Approved Android header: one compact blue title bar, not a desktop brand header plus page title. */
+.native-app #application > header { min-height:56px;height:56px;justify-content:flex-end;padding:0 .7rem; }
+.native-app #application > header .identity { display:none; }
+.native-app #pageTitle { position:fixed;z-index:12;top:0;left:0;display:flex;align-items:center;height:56px;max-width:calc(100vw - 72px);margin:0;padding:0 1rem;color:white;font-size:1.05rem;line-height:1.2;pointer-events:none; }
+.native-app #application > header #userIdentity {font-size:0;min-width:44px;display:flex;justify-content:center;align-items:center;padding:.25rem;}
+.native-app #application > header #userIdentity .user-avatar {display:none;}
+.native-app #application > header #userIdentity::after {content:'⋮';font-size:1.65rem;color:white;line-height:1; }
+.native-app #connection {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;}
+.native-app main.workspace {padding-top:.7rem;}
+.native-app .module-help {float:none;font-size:.77rem;padding:.35rem .6rem;min-height:32px;margin-bottom:.4rem;}
