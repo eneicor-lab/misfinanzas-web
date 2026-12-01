@@ -31,6 +31,18 @@ test('276 integrated changed flows: helpers, financing, planning, exports, recov
  await loanCard.getByRole('button',{name:'Reactivar recordatorios',exact:true}).click();
  await expect.poll(async()=>(await loanNotice())?.sourceInactive).toBe(false);
  expect((await loanNotice()).dueDate).toBe(dueBeforePause);
+ await loanCard.getByRole('button',{name:'Regalo, condonación o pérdida',exact:true}).click();
+ await page.locator('#field-classification').selectOption('support');
+ await fill('reason','Ayuda familiar de prueba aislada');
+ await save();
+ await expect(loanCard).toContainText('Préstamo cerrado');
+ await expect(loanCard).toContainText('Ayuda familiar');
+ await loanCard.getByRole('button',{name:'Registrar recuperación posterior al cierre',exact:true}).click();
+ await fill('amount',5000);await fill('concept','Recuperación sintética posterior al cierre');await save();
+ await expect(loanCard).toContainText('Recuperación sintética posterior al cierre');
+ await expect(loanCard).toContainText('Préstamo cerrado');
+ await expect.poll(async()=>(await loanNotice())?.sourceInactive).toBe(true);
+
 
  await click('Simular financiación');await click('Simular financiación');await fill('principal',100001);await fill('terms',3);await fill('interest',1000);await fill('insurance',500);await save();await expect(page.locator('#content')).toContainText('104.501');
  await click('Calendario');await click('Programar ingreso o gasto');await fill('name','Ingreso futuro ficticio276');await fill('amount',40000);await choose('#field-to','Cuenta operaciones276');await save();await expect(page.locator('#content')).toContainText('Ingreso futuro ficticio276');await click('Flujo proyectado');await expect(page.locator('#content')).toContainText('Saldo inicial real');await expect(page.locator('#content')).toContainText('Ingreso futuro ficticio276');

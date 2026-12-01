@@ -30,7 +30,37 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
  }
 
  function collect(loan){form('Registrar cobro del préstamo',[field('accountId','Cuenta de ingreso','select',loan.accountId,accountOptions()),field('date','Fecha real del cobro','date',today()),field('principal','Capital cobrado COP','number',O.pending(w(),loan.id)),field('interest','Interés cobrado COP','number',0),{...field('dueDate','Cuota que cubre (opcional)','date',''),required:false}],async d=>{await commit(s=>O.collect(s,request({...d,loanId:loan.id}),E,MF_BANK));});}
- function forgive(loan){form('Cerrar o reducir préstamo sin cobro',[field('type','Tratamiento','select','gift',[['gift','Regalo o condonación'],['loss','Pérdida']]),field('principal','Capital a dar de baja COP','number',O.pending(w(),loan.id)),field('reason','Motivo detallado; mínimo 15 caracteres'),field('date','Fecha','date',today())],async d=>{if(!confirm('Esta baja reduce lo pendiente sin registrar efectivo recibido. Se conservará en el historial. ¿Confirmas?'))return;await commit(s=>O.forgive(s,request({...d,loanId:loan.id}),E,MF_BANK));});}
+ function forgive(loan) {
+  const current=w();
+  const summary=O.receivableSummary(current,loan,today());
+  const categories=read('catalogs').categories.filter(category=>category.active!==false&&category.type==='Gasto');
+  const options=categories.map(category=>{
+   const parent=categories.find(item=>item.id===category.parent);
+   const label=parent?parent.name+' / '+category.name:category.name;
+   return [label,label];
+  });
+  const fields=[
+   field('classification','Motivo de la baja','select','condonation',[
+    ['condonation','Condonación'],['gift','Regalo'],['support','Ayuda familiar'],
+    ['loss','Pérdida financiera'],['other','Otra clasificación']
+   ]),
+   {...field('principal','Capital a dar de baja COP','number',summary.pending),min:1,max:summary.pending},
+   field('reason','Motivo detallado; mínimo 15 caracteres'),
+   field('date','Fecha','date',today())
+  ];
+  if(options.length)fields.push({...field('category','Categoría patrimonial opcional','select','',options),required:false});
+  form('Cerrar o reducir préstamo sin cobro',fields,async data=>{
+   if(data.classification==='other'&&!data.category)throw Error('Selecciona la categoría patrimonial');
+   const message='Capital original: '+money(loan.original)+'. Capital recuperado: '+money(summary.received)+
+    '. Intereses recibidos: '+money(summary.interestReceived)+'. Capital pendiente: '+money(summary.pending)+
+    '. Baja el '+data.date+' por '+money(data.principal)+'. Saldo posterior: '+money(summary.pending-data.principal)+
+    '. Efecto en efectivo: '+money(0)+'. Los avisos se ajustarán al saldo. ¿Confirmas?';
+   if(!confirm(message))return;
+   await commit(book=>O.forgive(book,request({...data,loanId:loan.id,
+    type:data.classification==='loss'?'loss':'gift'}),E,MF_BANK));
+  });
+ }
+
  function recoverClosedLoan(loan, available) {
   form('Registrar recuperación posterior al cierre',[
    field('accountId','Cuenta receptora','select',loan.accountId,accountOptions()),
@@ -158,6 +188,7 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
    select('Estado de cartera',receivableStatus,[['','Todos'],['open','Vigentes'],['overdue','Vencidos'],
     ['rescheduled','Reprogramados'],['closed','Cerrados']],value=>{receivableStatus=value;render();}));
   const treatment={receipt:'Cobro',gift:'Regalo/condonación',loss:'Pérdida',recovery:'Recuperación posterior al cierre'};
+  const classification={condonation:'Condonación',gift:'Regalo',support:'Ayuda familiar',loss:'Pérdida financiera',other:'Otra clasificación'};
   const summaries=rows.receivables.map(loan=>({loan,summary:O.receivableSummary(rows,loan,today())}));
   const filtered=summaries.filter(({loan,summary})=>{
    if(receivablePerson&&loan.person!==receivablePerson)return false;
@@ -197,7 +228,7 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
      ()=>recoverClosedLoan(loan,recoverable),'secondary'));
    }
    card.append(table(['Fecha','Tratamiento','Capital','Interés','Motivo'],
-    events.map(event=>[event.date,treatment[event.type]||event.type,money(event.amount??event.principal),
+    events.map(event=>[event.date,classification[event.classification]||treatment[event.type]||event.type,money(event.amount??event.principal),
      money(event.interest||0),event.concept||event.reason||''])));
    if(loan.versions?.length){
     const versions=el('details');

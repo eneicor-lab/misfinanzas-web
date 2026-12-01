@@ -40,7 +40,20 @@ function lend(book, p, engine, bank) {
 }
 
 function collect(book,p,engine,bank){return operation(book,p,engine,bank,(b,w)=>{money(p.principal);money(p.interest||0);if(!p.principal&&!p.interest)fail('Indica un cobro');if(p.principal>pending(w,p.loanId))fail('El capital supera el saldo pendiente');if(!b.accounts[p.accountId]||b.accounts[p.accountId].hidden)fail('Selecciona destino visible');const person=w.receivables.find(x=>x.id===p.loanId).person;for(const [suffix,amount,classification,category]of [['capital',p.principal,'receivable_principal','Capital de préstamo'],['interest',p.interest||0,'receivable_interest','Intereses recibidos']])if(amount){const next=bank.post(b,{id:p.id+':'+suffix,key:p.key+':'+suffix,type:'income',date:p.date,to:p.accountId,amount,concept:('Cobro a '+person).slice(0,100),thirdParty:person,financialClass:classification,category,receivableId:p.loanId});Object.assign(b,next.state);}b.workspace.receivableEvents.push({...p,type:'receipt'});});}
-function forgive(book,p,engine,bank){return operation(book,p,engine,bank,(b,w)=>{money(p.principal,true);if(!['gift','loss'].includes(p.type)||!text(p.reason)||p.reason.trim().length<15||p.principal>pending(w,p.loanId))fail('Revisa motivo y capital a dar de baja');w.receivableEvents.push({...p,interest:0});});}
+function forgive(book, p, engine, bank) {
+    return operation(book, p, engine, bank, (_b, w) => {
+        money(p.principal, true);
+        if (!['gift','loss'].includes(p.type) || !text(p.reason) || p.reason.trim().length < 15 ||
+            p.principal > pending(w,p.loanId)) fail('Revisa motivo y capital a dar de baja');
+        if (p.classification && (!['condonation','gift','support','loss','other'].includes(p.classification) ||
+            (p.classification === 'loss') !== (p.type === 'loss')))
+            fail('La clasificación patrimonial no coincide con el tratamiento');
+        if (p.category && !text(p.category) || p.classification === 'other' && !p.category)
+            fail('Selecciona una categoría patrimonial válida');
+        w.receivableEvents.push({...p,interest:0});
+    });
+}
+
 function recoverableCapital(w, loanId) {
     const events = w.receivableEvents.filter(event => event.loanId === loanId);
     const writtenOff = events.filter(event => ['gift', 'loss'].includes(event.type))
