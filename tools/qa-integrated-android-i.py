@@ -1,5 +1,5 @@
 """Signed APK installation/start and real Android WebView entry; no credentials or real financial data."""
-import subprocess,time,xml.etree.ElementTree as ET
+import subprocess,time,re,xml.etree.ElementTree as ET
 import hashlib,os
 from pathlib import Path
 def adb(*args):return subprocess.run(['adb',*args],check=True,text=True,capture_output=True).stdout
@@ -23,12 +23,30 @@ adb('shell','wm','dismiss-keyguard')
 print(adb('shell','am','start','-W','-S','-n',package+'/.MainActivity'),flush=True)
 labels=''
 last_error=''
-for _ in range(45):
+launcher_recoveries=0
+for _ in range(65):
     try:
         adb('shell','uiautomator','dump','/sdcard/mf-integrated-entry.xml')
         text=adb('shell','cat','/sdcard/mf-integrated-entry.xml')
         tree=ET.fromstring(text[text.index('<?xml'):])
         nodes=list(tree.iter('node'));labels=' '.join(n.get('text','')+' '+n.get('content-desc','') for n in nodes)
+        if "Pixel Launcher isn't responding" in labels:
+            launcher_recoveries += 1
+            if launcher_recoveries > 3:
+                raise RuntimeError('Pixel Launcher repeatedly unresponsive in emulator')
+            wait_button=next((n for n in nodes if n.get('text')=='Wait'),None)
+            if wait_button is not None:
+                bounds=[int(v) for v in re.findall(r'\d+',wait_button.get('bounds',''))]
+                if len(bounds)==4:
+                    adb('shell','input','tap',str((bounds[0]+bounds[2])//2),str((bounds[1]+bounds[3])//2))
+                else:
+                    adb('shell','input','keyevent','KEYCODE_BACK')
+            else:
+                adb('shell','input','keyevent','KEYCODE_BACK')
+            print('Recovered system Pixel Launcher ANR dialog; retrying the signed APK access check',flush=True)
+            adb('shell','am','start','-W','-n',package+'/.MainActivity')
+            time.sleep(2)
+            continue
         if 'MisFinanzas' in labels and 'Iniciar sesión' in labels and len([n for n in nodes if n.get('class')=='android.widget.EditText'])>=2:break
     except (subprocess.CalledProcessError,ET.ParseError,ValueError) as error:
         last_error=str(error)
