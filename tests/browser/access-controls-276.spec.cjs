@@ -56,11 +56,14 @@ test('password visibility and logout from the lock screen on both platforms',asy
  await expect(page.locator('.dashboard-metrics h2')).toHaveText(['Patrimonio neto','Cuentas','Obligaciones','Disponible']);
  await expect(page.locator('.metric.hero')).toContainText(/120[.\s]000/);
  await expect(page.getByRole('heading',{name:'Ingresos vs. Gastos'})).toBeVisible();
+ require('fs').mkdirSync('evidence',{recursive:true});
+ await page.screenshot({path:android?'evidence/android-home-276.png':'evidence/web-home-276.png',fullPage:true});
  if(android){
   const nav=page.getByRole('navigation',{name:'Navegación principal'});
   await expect(nav.getByRole('button',{name:'Cuentas',exact:true})).toBeHidden();
   await nav.getByRole('button',{name:'Más',exact:true}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Más');
+  await page.screenshot({path:'evidence/android-more-276.png',fullPage:true});
   await page.locator('#content').getByRole('button',{name:/^Cuentas\b/}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Cuentas');
   await nav.getByRole('button',{name:'Más',exact:true}).click();
