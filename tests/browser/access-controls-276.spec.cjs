@@ -1,6 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const {fresh}=require('../make-book-fixture.cjs');
 test('password visibility and logout from the lock screen on both platforms',async({page})=>{
+ test.setTimeout(120000);
  const android=/^(android|mobile)/.test(test.info().project.name);
  if(android)await page.addInitScript(()=>{
   window.MF_NATIVE={postMessage(raw){
@@ -66,12 +67,26 @@ test('password visibility and logout from the lock screen on both platforms',asy
   await page.screenshot({path:'evidence/android-more-276.png',fullPage:true});
   await page.locator('#content').getByRole('button',{name:/^Cuentas\b/}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Cuentas');
+  await page.screenshot({path:'evidence/android-accounts-276.png',fullPage:true});
   await nav.getByRole('button',{name:'Más',exact:true}).click();
   await page.locator('#content').getByRole('button',{name:/^Beneficiarios\b/}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Beneficiarios');
+  await page.screenshot({path:'evidence/android-beneficiaries-276.png',fullPage:true});
   await nav.getByRole('button',{name:'Más',exact:true}).click();
   await page.locator('#content').getByRole('button',{name:/^Categorías\b/}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Categorías');
+  await page.screenshot({path:'evidence/android-categories-276.png',fullPage:true});
+  await nav.getByRole('button',{name:'Más',exact:true}).click();
+  await page.locator('#content').getByRole('button',{name:/^Indicadores y gráficos/}).click();
+  await page.screenshot({path:'evidence/android-indicators-276.png',fullPage:true});
+  await nav.getByRole('button',{name:'Más',exact:true}).click();
+  await page.locator('#content').getByRole('button',{name:/^Obligaciones y suscripciones/}).click();
+  await page.screenshot({path:'evidence/android-obligations-276.png',fullPage:true});
+  await nav.getByRole('button',{name:'Más',exact:true}).click();
+  await page.locator('#content').getByRole('button',{name:/^Notificaciones/}).click();
+  await page.screenshot({path:'evidence/android-notifications-276.png',fullPage:true});
+  await nav.getByRole('button',{name:'Movimientos',exact:true}).click();
+  await page.screenshot({path:'evidence/android-movements-276.png',fullPage:true});
   await nav.getByRole('button',{name:'Inicio',exact:true}).click();
   await page.locator('#userIdentity').click();
   await page.getByRole('button',{name:'Seguridad y acceso',exact:true}).click();
