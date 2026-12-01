@@ -76,3 +76,8 @@ if [[ "${MF_COMMIT_MESSAGE:-}" == *"[focused-ui]"* ]]; then
  if [[ "$MF_COMMIT_MESSAGE" == *"[ui-from-movements]"* ]]; then export MF_UI_FROM=movements;fi
  npx playwright test --config=playwright.operations-276.config.cjs
 fi
+
+if [[ "${MF_NATIVE_PROOF:-}" == 1 ]]; then
+ touch "$RUNNER_TEMP/native-backend-ready"
+ for i in $(seq 1 900); do test -f "$RUNNER_TEMP/native-backend-stop" && break;sleep 1;done
+fi
