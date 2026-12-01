@@ -46,6 +46,8 @@ pg -d postgres -f /sql/021_notification_state_sync.sql
 pg -d postgres -f /sql/021_notification_state_sync.sql
 export OPS_SNAPSHOT="$RUNNER_TEMP/operations-book.json"
 node tests/operations-276.test.cjs
+node tests/receivable-versions-276.test.cjs
+node tests/export-fin01-276.test.cjs
 node tests/notification-state.test.cjs
 node tests/shared-notification-real-276.cjs
 pg -d postgres <<'SQL'
