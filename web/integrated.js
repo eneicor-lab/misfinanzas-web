@@ -103,9 +103,19 @@ $('cancelEdit').onclick=()=>$('editDialog').close();
 function accountOptions(){return normalAccounts().map(a=>[a.id,a.name+' · '+money(balances()[a.id])]);}
 function movement(type='income',preset={},onSaved){form(type==='transfer'?'Transferencia':type==='expense'?'Registrar gasto':'Registrar ingreso',[
  field('date','Fecha','date',today()),field('amount','Importe en COP','number',preset.amount??''),field('concept','Concepto','text',preset.concept||''),
- ...(type!=='income'?[field('from','Cuenta de origen','select',preset.from||(type==='expense'?defaultAccount('expense'):''),accountOptions())]:[]),...(type!=='expense'?[field('to','Cuenta de destino','select',preset.to||(type==='income'?defaultAccount('income'):''),accountOptions())]:[]),
+ ...(type!=='income'?[field('from',type==='expense'?'Medio de pago: cuenta, efectivo o tarjeta':'Cuenta de origen','select',preset.from||(type==='expense'?defaultAccount('expense'):''),[...accountOptions(),...(type==='expense'?state().debt.cards.map(c=>['tc:'+c.id,'Tarjeta de crédito · '+c.name]):[])])]:[]),...(type!=='expense'?[field('to','Cuenta de destino','select',preset.to||(type==='income'?defaultAccount('income'):''),accountOptions())]:[]),
+ ...(type==='expense'?[{...field('terms','Cuotas (solo si pagas con tarjeta)','number',1),min:1,max:600}]:[]),
  ...(type!=='transfer'?[field('category','Categoría','select',preset.category||'',categoryOptions(type==='income'?'Ingreso':'Gasto')),{...field('thirdParty','Beneficiario','text',preset.thirdParty||''),required:false},{...field('allocations','Discriminación opcional: categoría | importe | beneficiario, una por línea','textarea',''),required:false}]:[])
- ],async d=>{const id=uid(),p={...d,id,key:id,type,...(preset.obligationId?{obligationId:preset.obligationId,dueDate:preset.dueDate}:{}),...(preset.expectedId?{expectedId:preset.expectedId,expectedDate:preset.expectedDate}:{})};if(preset.maximum!==undefined&&p.amount>preset.maximum)throw Error('El pago supera el importe pendiente');delete p.allocations;if(d.allocations?.trim())p.allocations=d.allocations.trim().split('\n').map(line=>{const [category,amount,thirdParty]=line.split('|').map(x=>x.trim());return {category,amount:Number(amount),thirdParty};});await commit(s=>E.postBank(s,p).state);if(onSaved){try{await onSaved(p);}catch{return 'El movimiento quedó registrado. No lo repitas: la agenda se calcula desde el libro y su preferencia local requiere recuperación.';}}});}
+ ],async d=>{const id=uid(),p={...d,id,key:id,type,...(preset.obligationId?{obligationId:preset.obligationId,dueDate:preset.dueDate}:{}),...(preset.expectedId?{expectedId:preset.expectedId,expectedDate:preset.expectedDate}:{})};if(preset.maximum!==undefined&&p.amount>preset.maximum)throw Error('El pago supera el importe pendiente');delete p.allocations;if(d.allocations?.trim())p.allocations=d.allocations.trim().split('\n').map(line=>{const [category,amount,thirdParty]=line.split('|').map(x=>x.trim());return {category,amount:Number(amount),thirdParty};});if(type==='expense'&&String(d.from).startsWith('tc:')){
+  if(onSaved||preset.obligationId||preset.expectedId)throw Error('Este gasto vinculado requiere conservar la conciliación automática; usa la cuenta habitual y registra por separado la compra con tarjeta.');
+  const cardId=String(d.from).slice(3),card=state().debt.cards.find(c=>c.id===cardId);
+  if(!card)throw Error('Selecciona una tarjeta vigente');
+  const {from,to,terms,...record}=p;
+  await commit(s=>E.postDebt(s,{...record,name:d.concept,kind:'card_purchase',cardId,purchaseId:uid(),terms:d.terms,paid:0}).state);
+ }else{
+  delete p.terms;
+  await commit(s=>E.postBank(s,p).state);
+ }if(onSaved){try{await onSaved(p);}catch{return 'El movimiento quedó registrado. No lo repitas: la agenda se calcula desde el libro y su preferencia local requiere recuperación.';}}});}
 
 
 let reportChoice=null;
