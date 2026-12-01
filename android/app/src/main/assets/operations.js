@@ -236,6 +236,7 @@ for (const card of book.debt.cards) {
     const dates = preferences.creditDates?.[card.id];
     if (!dates) continue;
     const start = from.slice(0, 7) + '-01';
+    const pendingByPurchase = new Map(card.purchases.map(purchase => [purchase.id, root.MF_SAFETY.outstanding(purchase)]));
     for (let index = 0; index < 600; index++) {
         const first = monthDate(start, index);
         if (first > to) break;
@@ -252,8 +253,20 @@ for (const card of book.debt.cards) {
                     const rateContract = individual?.interestBasis === 'inherit' || !individual
                         ? (product?.interestBasis === 'effective' ? product : null)
                         : individual;
-                    capital += paidAfter - paidBefore;
-                    interest += contractInterest(rateContract, purchase.amount - paidBefore);
+                    const pending = pendingByPurchase.get(purchase.id);
+                    if (!pending) continue;
+                    const terms = purchase.terms - purchase.paid - index;
+                    const method = individual?.method || 'constant';
+                    let allocated = Math.min(pending, paidAfter - paidBefore);
+                    if (Object.hasOwn(purchase,'principalPaid') || method !== 'constant') {
+                        const plan = simulate({principal:pending,terms,method,
+                            rate:rateContract?.interestBasis==='effective'?rateContract.rate:0,
+                            unit:rateContract?.unit||'EM'});
+                        allocated = plan.rows[0].capital;
+                    }
+                    pendingByPurchase.set(purchase.id,pending-allocated);
+                    capital += allocated;
+                    interest += method==='zero' ? 0 : contractInterest(rateContract,pending);
                     charges += chargeForDate(individual, date, false);
                 }
                 if (product?.interestBasis !== 'effective') interest += product?.interest || 0;

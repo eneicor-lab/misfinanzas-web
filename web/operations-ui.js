@@ -127,7 +127,7 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
     [['1','Mensual'],['2','Bimestral'],['3','Trimestral'],['6','Semestral'],['12','Anual']]),
    field('reason','Explicación del cambio')
   ];
-  if(!purchase&&!product.purchases)terms.splice(7,0,field('method','Amortización proyectada','select',last.method||'constant',
+  if(purchase||!product.purchases)terms.splice(7,0,field('method','Amortización contractual','select',last.method||'constant',
    [['constant','Capital constante'],['fixed','Cuota fija'],['zero','Sin intereses']]));
   form('Condiciones futuras de financiación',terms,data=>{
    if(data.from<=today()||data.firstDue<data.from||data.reason.trim().length<15)

@@ -70,4 +70,19 @@ const cardForecast=O.calendar({book:cards,reminders:[],preferences:{creditDates:
 assert.deepEqual(cardForecast.map(row=>row.amount),[6820,6080,6740]);
 assert.deepEqual(cardForecast.map(row=>[row.capital,row.interest,row.charges]),[[6000,120,700],[6000,80,0],[6000,40,700]]);
 console.log('PASS card default rate, particular zero rate and bimonthly product fee charged once across two purchases');
-if(process.env.OPS_SNAPSHOT)fs.writeFileSync(process.env.OPS_SNAPSHOT,JSON.stringify(s));
+const partial={id:'card-actual',key:'card-actual',kind:'card_payment',cardId:'card',accountId:'cash',date,
+ capital:1500,interest:120,fees:30,amount:1650,confirmed:true,
+ allocations:[{purchaseId:'a',capital:1500,paidTerms:0,actualPrincipal:true}]};
+const cardPaid=E.postDebt(cards,partial).state;
+assert.equal(MF49_LEDGER.cardBalance(cardPaid.debt.cards[0]),16500);
+assert.equal(MF_BANK.balance(cards.bank,'cash')-MF_BANK.balance(cardPaid.bank,'cash'),1650);
+assert.deepEqual(E.postDebt(cardPaid,partial).state,cardPaid);
+assert.throws(()=>E.postDebt(cards,{...partial,id:'overpay',key:'overpay',capital:13000,amount:13150,
+ allocations:[{purchaseId:'a',capital:13000,paidTerms:1,actualPrincipal:true}]}));
+console.log('PASS actual card principal, partial payment, cash and duplicate/rejected payment integrity');
+if(process.env.OPS_SNAPSHOT){
+ const cardOnBook=E.addCard(s,{id:'card',name:'Tarjeta sintética',limit:100000});
+ const seeded=E.postDebt(cardOnBook,{id:'purchase:a',key:'purchase:a',kind:'card_purchase',cardId:'card',
+  purchaseId:'a',name:'Compra sintética',amount:12000,terms:3,paid:0,date}).state;
+ fs.writeFileSync(process.env.OPS_SNAPSHOT,JSON.stringify(E.postDebt(seeded,partial).state));
+}

@@ -100,7 +100,8 @@ function payDebt(product,kind){
   {...field('dueDate','Vencimiento de la cuota que cubre este abono (opcional)','date',''),required:false},
   ...(card?[field('purchaseId','Compra','select','',product.purchases.filter(p=>p.active&&p.paid<p.terms)
    .map(p=>[p.id,p.name+' · '+(p.terms-p.paid)+' cuotas'])),
-   {...field('paidTerms','Cuotas pagadas al terminar este pago','number',(product.purchases.find(p=>p.active&&p.paid<p.terms)?.paid||0)+1),min:0}]:
+   {...field('paidTerms','Cuotas pagadas al terminar este pago','number',(product.purchases.find(p=>p.active&&p.paid<p.terms)?.paid||0)+1),min:0},
+   {...field('actualCapital','Capital real COP (si difiere del programado)','number',''),required:false}]:
    [field('capital','Capital COP','number',''),
     {...field('paidTerms','Cuotas pagadas al terminar este pago','number',Math.min(product.paidTerms+1,product.terms)),
      min:product.paidTerms,max:product.terms}]),
@@ -108,7 +109,7 @@ function payDebt(product,kind){
   field('insurance','Seguro COP','number',0),field('management','Cuota de manejo COP','number',0),
   field('fees','Otros cargos COP','number',0),field('reason','Concepto del pago')];
  form(card?'Pago de tarjeta':'Pago de préstamo',fields,async data=>{
-  const {insurance,management,fees:other,...payment}=data;
+  const {insurance,management,fees:other,actualCapital,...payment}=data;
   const id=uid();
   const p={...payment,id,key:id,kind,confirmed:true,fees:insurance+management+other,
    feeDetails:{insurance,management,other}};
@@ -117,8 +118,13 @@ function payDebt(product,kind){
    if(!item)throw Error('Selecciona una compra pendiente');
    const paidTerms=data.paidTerms;
    if(!Number.isSafeInteger(paidTerms)||paidTerms<item.paid||paidTerms>item.terms)throw Error('Revisa el total de cuotas pagadas');
-   p.capital=MF49_LEDGER.outstanding(item)-(item.amount-MF_SAFETY.allocated(item.amount,paidTerms,item.terms));
-   p.cardId=product.id;p.allocations=[{purchaseId:item.id,paidTerms,capital:p.capital}];
+   const supplied=$('field-actualCapital').value!=='';
+   const actual=supplied||Object.hasOwn(item,'principalPaid');
+   if(actual&&!supplied)throw Error('Indica el capital real de este abono, incluso si es cero');
+   if(actual){const contract=await api.operationsContract();if(!contract?.authorized||!contract.card_actual_principal)throw Error('El servidor aún no admite el registro de capital real de tarjetas');}
+   p.capital=actual?actualCapital:MF49_LEDGER.outstanding(item)-(item.amount-MF_SAFETY.allocated(item.amount,paidTerms,item.terms));
+   p.cardId=product.id;
+   p.allocations=[{purchaseId:item.id,paidTerms,capital:p.capital,...(actual?{actualPrincipal:true}:{})}];
   }else{
    p.loanId=product.id;p.settlement=data.capital===product.principal;
   }

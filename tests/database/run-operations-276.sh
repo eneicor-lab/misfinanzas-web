@@ -44,6 +44,8 @@ pg -d postgres -f /sql/020_operations_contract.sql
 pg -d postgres -f /sql/020_operations_contract.sql
 pg -d postgres -f /sql/021_notification_state_sync.sql
 pg -d postgres -f /sql/021_notification_state_sync.sql
+pg -d postgres -f /sql/024_card_actual_principal.sql
+pg -d postgres -f /sql/024_card_actual_principal.sql
 export OPS_SNAPSHOT="$RUNNER_TEMP/operations-book.json"
 node tests/operations-276.test.cjs
 node tests/receivable-versions-276.test.cjs

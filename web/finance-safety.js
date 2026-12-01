@@ -6,7 +6,13 @@
  function dateOK(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+'T12:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s;}
  function today(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const part=t=>p.find(x=>x.type===t).value;return part('year')+'-'+part('month')+'-'+part('day');}
  function allocated(amount,paid,terms){if(!integer(amount,1)||!integer(terms,1)||!integer(paid,0,terms))fail('Plan de cuotas inválido');return Number(BigInt(amount)*BigInt(paid)/BigInt(terms));}
- function outstanding(p){return p.amount-allocated(p.amount,p.paid,p.terms);}
+ function outstanding(p){
+   const scheduled=allocated(p.amount,p.paid,p.terms);
+   if(!Object.hasOwn(p,'principalPaid'))return p.amount-scheduled;
+   if(!integer(p.principalPaid,0,p.amount)||p.paid===p.terms&&p.principalPaid!==p.amount)
+     fail('Capital real de tarjeta inválido');
+   return p.amount-p.principalPaid;
+ }
  function sum(values){let n=0n;for(const v of values){if(!Number.isSafeInteger(v))fail('Importe no entero');n+=BigInt(v);}if(n>BigInt(MAX)||n<BigInt(-MAX))fail('Total fuera del rango monetario');return Number(n);}
  const periods={monthly:1,quarterly:3,semiannual:6,yearly:12};
  function occurrences(o,from,through){
