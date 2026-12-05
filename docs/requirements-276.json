@@ -456,6 +456,96 @@
       "decision": "DEC-MF-008",
       "status": "PENDIENTE",
       "productVersion": "2.7.6"
+    },
+    {
+      "id": "NEG-01",
+      "title": "Cuentas, apertura, saldos, edición, ocultamiento y conciliación",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+      ]
+    },
+    {
+      "id": "NEG-02",
+      "title": "Ingresos, gastos, transferencias y devoluciones sin duplicación",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+      ]
+    },
+    {
+      "id": "NEG-03",
+      "title": "Tarjetas: compra desde movimientos, cuotas, intereses, manejo, edición, pagos y cupo",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+      ]
+    },
+    {
+      "id": "NEG-04",
+      "title": "Préstamos recibidos y otorgados: condiciones, edición, capital, intereses y cobros",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+      ]
+    },
+    {
+      "id": "NEG-05",
+      "title": "Obligaciones y suscripciones: recurrencias, componentes Coomeva, pagos parciales",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+      ]
+    },
+    {
+      "id": "NEG-06",
+      "title": "Presupuesto, metas, reservas y flujo proyectado",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+      ]
+    },
+    {
+      "id": "NEG-07",
+      "title": "Panorama financiero, indicadores, gráficos y reportes",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+      ]
+    },
+    {
+      "id": "NEG-08",
+      "title": "Catálogos y beneficiarios categorizados",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+      ]
+    },
+    {
+      "id": "NEG-09",
+      "title": "Fidelidad gráfica, marca, navegación y diálogos internos web/Android",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+      ]
+    },
+    {
+      "id": "NEG-10",
+      "title": "Recorridos financieros integrados con persistencia y sincronización entre plataformas",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+      ]
     }
   ],
   "excluded": [
