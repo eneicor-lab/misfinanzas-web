@@ -21,6 +21,7 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
   form('Préstamo otorgado',[
    {...field('person','Persona que recibe el préstamo'),suggestions:people.map(person=>person.name||person)},
    field('concept','Concepto','text','Préstamo otorgado'),
+   field('categoryId','Grupo del beneficiario','select','',[['','Seleccionar grupo'],...read('catalogs').categories.filter(x=>x.active!==false&&!x.parent).map(x=>[x.id,x.name])]),
    field('accountId','Cuenta de salida','select','',accountOptions()),
    field('date','Fecha de entrega','date',today()),
    field('amount','Capital COP','number',''),
@@ -35,7 +36,7 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
    if(data.firstDue<data.date)throw Error('El primer cobro no puede preceder a la entrega');
    if(!confirm('Se registrará la salida real del capital y una cuenta por cobrar. ¿Confirmas?'))return;
    O.receivableFinancing(data,data.amount,data.terms,data.frequency);
-   const person=C.ensureBeneficiary(data.person);
+   const person=C.ensureBeneficiary(data.person,data.categoryId);
    await commit(book=>O.lend(book,request({...data,person:person.name,personId:person.id,
     notificationsEnabled:data.notificationsEnabled==='yes'}),E,MF_BANK));
   });
@@ -259,7 +260,7 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
     ' · capital pactado '+money(summary.agreement.target)+' · recibido '+money(summary.agreement.paid)));
    const paused=rows.notificationRules?.[loan.id]?.paused??loan.notificationsEnabled===false;
    if(pending)card.append(actions(button('Registrar cobro',()=>collect(loan)),
-    button('Condiciones futuras',()=>receivableTerms(loan),'secondary'),
+    button('Editar condiciones del préstamo otorgado',()=>receivableTerms(loan),'secondary'),
     button('Regalo, condonación o pérdida',()=>forgive(loan),'secondary'),
     button(paused?'Reactivar recordatorios':'Pausar recordatorios',()=>pauseLoanNotifications(loan,!paused),'secondary')));
    else {

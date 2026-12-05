@@ -75,6 +75,40 @@ test('password visibility and logout from the lock screen on both platforms',asy
   await expect(page.locator('#pageTitle')).toHaveText('Categorías');
   await sidebar.getByRole('button',{name:'Beneficiarios',exact:true}).click();
   await expect(page.locator('#pageTitle')).toHaveText('Beneficiarios');
+  // Acceptance regression: beneficiary grouping, separated loan directions and one-posting credit purchase.
+  await sidebar.getByRole('button',{name:'Beneficiarios',exact:true}).click();
+  await page.getByRole('button',{name:'Agregar beneficiario'}).click();
+  await page.locator('#field-name').fill('Beneficiario sintético');
+  await page.locator('#field-categoryId').selectOption('food');
+  await page.locator('#saveRecord').click();
+  await expect(page.locator('#content')).toContainText('Beneficiario sintético');
+  await expect(page.locator('#content')).toContainText('Alimentación');
+  await sidebar.getByRole('button',{name:'Tarjetas y préstamos',exact:true}).click();
+  await expect(page.locator('#pageTitle')).toHaveText('Tarjetas y préstamos');
+  await expect(page.locator('#content')).toContainText('Préstamos otorgados');
+  await page.getByRole('button',{name:'Nueva tarjeta',exact:true}).click();
+  await page.locator('#field-name').fill('TC sintética');
+  await page.locator('#field-limit').fill('100000');
+  await page.locator('#saveRecord').click();
+  await expect(page.getByRole('button',{name:'Editar tarjeta',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Intereses y cuota de manejo',exact:true})).toBeVisible();
+  await sidebar.getByRole('button',{name:'Movimientos',exact:true}).click();
+  await page.getByRole('button',{name:'Gasto',exact:true}).click();
+  await expect(page.locator('#field-from')).toHaveAttribute('name','from');
+  await page.locator('#field-from').selectOption({label:'Tarjeta de crédito · TC sintética'});
+  await page.locator('#field-amount').fill('8000');
+  await page.locator('#field-concept').fill('Compra TC única');
+  await page.locator('#field-terms').fill('2');
+  await page.locator('#saveRecord').click();
+  await expect(page.locator('#editDialog')).toBeHidden();
+  await sidebar.getByRole('button',{name:'Tarjetas y préstamos',exact:true}).click();
+  await expect(page.locator('#content')).toContainText('Compra TC única');
+  await expect(page.locator('#content')).toContainText('8.000');
+  await sidebar.getByRole('button',{name:'Cuentas',exact:true}).click();
+  await page.getByRole('button',{name:'Ocultar',exact:true}).first().click();
+  await expect(page.locator('dialog.mf-inline-confirm')).toBeVisible();
+  await page.locator('dialog.mf-inline-confirm').getByRole('button',{name:'Cancelar'}).click();
+  await expect(page.locator('dialog.mf-inline-confirm')).toHaveCount(0);
   await sidebar.getByRole('button',{name:'Inicio',exact:true}).click();
  }
  if(android){

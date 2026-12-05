@@ -1,0 +1,154 @@
+const {test,expect}=require('@playwright/test');
+const {fresh}=require('../make-book-fixture.cjs');
+test('Acceptance: internal hide dialog, beneficiary classification, TC in expenses and loan distinction',async({page})=>{
+ test.setTimeout(65000);
+ const mobile=test.info().project.name==='mobile';
+ if(mobile)await page.addInitScript(()=>{window.MF_NATIVE={postMessage(raw){const {id}=JSON.parse(raw);queueMicrotask(()=>window.MF_NATIVE.onmessage({data:JSON.stringify({id})}));}};});
+ const data={book:{revision:1,payload:structuredClone(fresh)},catalogs:{revision:1,payload:{categories:[{id:'family',name:'Familia',type:'Gasto',parent:null,active:true}],people:[],bills:[]}}};
+ const owner='11111111-1111-4111-8111-111111111111';
+ await page.route('https://yjzgpspxvmimduuemxms.supabase.co/**',route=>{
+  const req=route.request(),u=new URL(req.url());let value;
+  if(u.pathname==='/auth/v1/token')value={access_token:'synthetic-only',refresh_token:'synthetic-only',expires_in:3600,user:{id:owner,email:'qa@example.invalid',email_confirmed_at:'2026-01-01',updated_at:'2026-01-01'}};
+  else if(u.pathname==='/auth/v1/user')value={id:owner,email:'qa@example.invalid',email_confirmed_at:'2026-01-01',updated_at:'2026-01-01'};
+  else if(u.pathname.endsWith('/current_access_active'))value=true;
+  else if(u.pathname.endsWith('/book_sync_contract'))value={version:1,protected:true,enabled:true,authorized:true};
+  else if(u.pathname.endsWith('/get_module_state')){const m=data[u.searchParams.get('p_module')];value=m?[m]:[];}
+  else if(u.pathname.endsWith('/put_module_state')){const body=req.postDataJSON();const current=data[body.p_module]?.revision||0;data[body.p_module]={revision:current+1,payload:body.p_payload};value=current+1;}
+  else if(u.pathname.endsWith('/release_status'))value={phase:'testing',test_mode:true,can_launch:true,test_owner:owner};
+  else if(u.pathname==='/auth/v1/logout')value={};
+  else return route.fulfill({status:404,json:{message:'Unexpected synthetic request'}});
+  return route.fulfill({status:200,json:value});
+ });
+ await page.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
+ await page.goto('/');
+ await page.locator('#email').fill('qa@example.invalid');
+ await page.locator('#password').fill('Synthetic+QA!12345');
+ await page.locator('#signIn').click();
+ await expect(page.locator('#application')).toBeVisible();
+ async function navigate(view,label){
+  if(mobile){
+   await page.locator('#navigation').getByRole('button',{name:'Más',exact:true}).click();
+   await page.locator('#content').getByRole('button',{name:new RegExp('^'+label)}).click();
+  }else await page.locator('#navigation').getByRole('button',{name:label,exact:true}).click();
+  await expect(page.locator('#pageTitle')).toHaveText(view);
+ }
+ await navigate('Beneficiarios','Beneficiarios');
+ await page.getByRole('button',{name:'Agregar beneficiario'}).click();
+ await page.locator('#field-name').fill('Hija sintética');
+ await page.locator('#field-categoryId').selectOption('family');
+ await page.locator('#saveRecord').click();
+ await expect(page.locator('#content')).toContainText('Familia');
+ await navigate('Tarjetas y préstamos','Tarjetas y préstamos');
+ await expect(page.locator('#content')).toContainText('Préstamos otorgados');
+ await page.getByRole('button',{name:'Nueva tarjeta',exact:true}).click();
+ await page.locator('#field-name').fill('TC sintética');
+ await page.locator('#field-limit').fill('90000');
+ await page.locator('#saveRecord').click();
+ await expect(page.getByRole('button',{name:'Editar tarjeta'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Intereses y cuota de manejo'})).toBeVisible();
+ if(mobile)await page.locator('#navigation').getByRole('button',{name:'Movimientos',exact:true}).click();
+ else await page.locator('#navigation').getByRole('button',{name:'Movimientos',exact:true}).click();
+ await page.getByRole('button',{name:'Gasto',exact:true}).click();
+ await page.locator('#field-from').selectOption({label:'Tarjeta de crédito · TC sintética'});
+ await page.locator('#field-concept').fill('Compra TC sintética');
+ await page.locator('#field-amount').fill('10000');
+ await page.locator('#field-terms').fill('2');
+ await page.locator('#saveRecord').click();
+ await expect(page.locator('#editDialog')).toBeHidden();
+ const ledger=await page.evaluate(()=>{
+  const state=MF_APP_STORE.read().state;
+  return {
+   cardPurchases:state.debt.entries.filter(e=>e.kind==='card_purchase'&&e.name==='Compra TC sintética').length,
+   bankDebits:state.bank.events.filter(e=>e.concept==='Compra TC sintética').length,
+   cardBalance:state.debt.cards.find(c=>c.name==='TC sintética')?.purchases.reduce((sum,p)=>sum+p.amount,0)
+  };
+ });
+ expect(ledger).toEqual({cardPurchases:1,bankDebits:0,cardBalance:10000});
+ await navigate('Tarjetas y préstamos','Tarjetas y préstamos');
+ await expect(page.locator('#content')).toContainText('Compra TC sintética');
+ await expect(page.locator('#content')).toContainText('10.000');
+ await page.getByRole('button',{name:'Editar tarjeta',exact:true}).click();
+ await page.locator('#field-name').fill('TC sintética editada');
+ await page.locator('#field-limit').fill('120000');
+ await page.locator('#saveRecord').click();
+ await expect(page.locator('#editDialog')).toBeHidden();
+ const edited=await page.evaluate(()=>{
+  const s=MF_APP_STORE.read().state;
+  const c=s.debt.cards.find(c=>c.name==='TC sintética editada');
+  return {limit:c?.limit,capital:c?.purchases.reduce((n,p)=>n+p.amount,0),entries:s.debt.entries.filter(e=>e.kind==='card_purchase'&&e.name==='Compra TC sintética').length};
+ });
+ expect(edited).toEqual({limit:120000,capital:10000,entries:1});
+ await navigate('Cuentas','Cuentas');
+ await page.getByRole('button',{name:'Ocultar',exact:true}).first().click();
+ await expect(page.locator('dialog.mf-inline-confirm')).toBeVisible();
+ await page.locator('dialog.mf-inline-confirm').getByRole('button',{name:'Cancelar'}).click();
+ await expect(page.locator('dialog.mf-inline-confirm')).toHaveCount(0);
+});
+
+test('Suspended identity cannot open financial application',async({page})=>{
+ const owner='22222222-2222-4222-8222-222222222222';
+ let checks=0,financialRequests=0;
+ await page.route('https://yjzgpspxvmimduuemxms.supabase.co/**',route=>{
+  const u=new URL(route.request().url());
+  if(u.pathname==='/auth/v1/token')return route.fulfill({json:{access_token:'synthetic-only',refresh_token:'synthetic-only',expires_in:3600,user:{id:owner,email:'suspended@example.invalid',email_confirmed_at:'2026-01-01'}}});
+  if(u.pathname.endsWith('/current_access_active')){checks++;return route.fulfill({json:false});}
+  if(u.pathname.includes('/rest/v1/'))financialRequests++;
+  return route.fulfill({status:403,json:{message:'Denied'}});
+ });
+ await page.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
+ await page.goto('/');
+ await page.locator('#email').fill('suspended@example.invalid');
+ await page.locator('#password').fill('Synthetic+QA!12345');
+ await page.locator('#signIn').click();
+ await expect.poll(()=>checks).toBeGreaterThan(0);
+ await expect(page.locator('#application')).toBeHidden();
+ expect(financialRequests).toBe(0);
+});
+
+test('Active session rejects operations after suspension',async({page})=>{
+ await page.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
+ await page.goto('/');
+ const result=await page.evaluate(async()=>{
+  let active=true,closed=0,reads=0;
+  const user={id:'33333333-3333-4333-8333-333333333333',email:'qa@example.invalid',email_confirmed_at:'2026-01-01'};
+  const client=MF_SESSION_CLIENT.create({base:'https://synthetic.supabase.co',key:window.MF_SAFETY.publicKey('sb_publishable_synthetic_12345678901234567890')?'sb_publishable_synthetic_12345678901234567890': 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.synthetic',onClose:()=>closed++,fetch:async(url)=>{
+   const p=new URL(url).pathname;
+   let value;
+   if(p==='/auth/v1/token')value={access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,user};
+   else if(p.endsWith('/current_access_active'))value=active;
+   else if(p==='/auth/v1/user')value=user;
+   else if(p.endsWith('/get_module_state')){reads++;value=[];}
+   else throw Error('Unexpected synthetic endpoint');
+   return new Response(JSON.stringify(value),{status:200});
+  }});
+  await client.login(user.email,'synthetic');
+  await client.get('book');
+  active=false;
+  let denied=false;
+  try{await client.get('book');}catch(e){denied=e.status===403;}
+  let cleared=false;
+  try{client.session();}catch{cleared=true;}
+  return {denied,cleared,closed,reads};
+ });
+ expect(result).toEqual({denied:true,cleared:true,closed:1,reads:1});
+});
+
+ test('Personal backup status uses authenticated owner scope and rejects suspension',async({page})=>{
+ await page.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
+ await page.goto('/');
+ const result=await page.evaluate(async()=>{
+ let active=true,calls=0,scoped=false;
+ const user={id:'44444444-4444-4444-8444-444444444444',email:'qa@example.invalid',email_confirmed_at:'2026-01-01'};
+ const client=MF_SESSION_CLIENT.create({base:'https://synthetic.supabase.co',key:'sb_publishable_synthetic_12345678901234567890',fetch:async(url,options)=>{
+ const p=new URL(url);let value;
+ if(p.pathname==='/auth/v1/token')value={access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,user};
+ else if(p.pathname==='/auth/v1/user')value=user;
+ else if(p.pathname.endsWith('/current_access_active'))value=active;
+ else if(p.pathname.endsWith('/personal_backup_status')){calls++;scoped=options.headers.Authorization==='Bearer synthetic'&&options.headers['Accept-Profile']==='mf_next'&&!p.search&&!options.body;value={status:'pending',dataRevision:16,backedRevision:15};}
+ else throw Error('Unexpected synthetic endpoint');
+ return new Response(JSON.stringify(value),{status:200});
+ }});
+ await client.login(user.email,'synthetic');const status=await client.personalBackupStatus();active=false;let denied=false;try{await client.personalBackupStatus();}catch(e){denied=e.status===403;}return {status,calls,scoped,denied};
+ });
+ expect(result).toEqual({status:{status:'pending',dataRevision:16,backedRevision:15},calls:1,scoped:true,denied:true});
+ });
