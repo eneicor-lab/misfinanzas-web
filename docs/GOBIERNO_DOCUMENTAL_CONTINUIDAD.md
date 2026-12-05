@@ -1,4 +1,4 @@
-# Réplica documental v1.1
+# Réplica documental v1.2
 Fuente canónica: https://docs.google.com/document/d/1YxEQu1t9Pdfa5YRuGOdlTFTdwplcYK4Ufud66JQofok/edit
 
 ﻿MISFINANZAS — Gobierno documental e índice de continuidad
@@ -41,3 +41,7 @@ D03: matriz original 44 requisitos (AYU 15, ASI 7, GFI 5, OPE 5, NOT 12); conser
 D05: antecedentes gráficos recuperados del proyecto, 13/11/2026: Infografía de presupuesto con Microsoft 365.png (propuesta inicial); Interfaz de Mi Presupuesto Financiero.png (concepto); Panel financiero Mi Presupuesto.png (referencia tablero/acceso). No acreditan aprobación definitiva ni arquitectura actual. Conservar originales. Identidad final y pantallas aprobadas completas pendientes de reconciliar.
 Conciliación Gemini: H01=MF01; H02=MF02; H03=MF03; H04=MF04/05; H05=MF06; H06=MF07/08. MF09 posterior. No faltan dos incidencias independientes en el retorno inicial. Criterios contables: compra TC única, pago de capital no duplica gasto, intereses/cargos separados; préstamo otorgado activo, cobro separa capital/interés; conservar histórico, cuotas y redondeo. No adoptar SLA 300 ms, seguros, reglas de imputación o motores adicionales sin autorización. No asumir columnas de BD propuestas por auditoría.
 Réplica v1.0 publicada y leída en GitHub: c4d054109226297ccdcddbfe4c56b5b6631da4dc. Esta ampliación es revisión 1.1; conserva contenido v1.0. Sincronización de lectura en Work/Codex/Gemini y respaldo integral todavía pendientes. No se modifica producción.
+
+
+9. Acta de cierre de fase documental — revisión 1.2 — 2026-12-05
+Cierre operativo con excepciones, no aceptación integral. Revisión 1.1 sincronizada y verificada en GitHub commit c53e99a2694e07dde83b1f303c5b7e81923ab138. Respaldo parcial generado en conversación con manifiesto SHA-256; transferencia Drive rechazada por incompatibilidad de interfaz. Pendientes permanentes: recuperar diseños definitivos y decisiones históricas faltantes, completar manual técnico y matriz integral, publicar respaldo y verificar lectura efectiva Work/Codex/Gemini en su próxima misión autorizada. No repetir inventario ni pruebas ya acreditadas. Cada excepción se conserva abierta hasta evidencia de resolución. Punto de retorno: PR 9, MF01–MF09; no fusionar ni lanzar definitiva por este cierre. Este apartado prevalece sobre estados históricos anteriores, sin eliminarlos.
