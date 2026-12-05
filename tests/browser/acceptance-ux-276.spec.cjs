@@ -10,6 +10,7 @@ test('Acceptance: internal hide dialog, beneficiary classification, TC in expens
   const req=route.request(),u=new URL(req.url());let value;
   if(u.pathname==='/auth/v1/token')value={access_token:'synthetic-only',refresh_token:'synthetic-only',expires_in:3600,user:{id:owner,email:'qa@example.invalid',email_confirmed_at:'2026-01-01',updated_at:'2026-01-01'}};
   else if(u.pathname==='/auth/v1/user')value={id:owner,email:'qa@example.invalid',email_confirmed_at:'2026-01-01',updated_at:'2026-01-01'};
+  else if(u.pathname.endsWith('/current_access_active'))value=true;
   else if(u.pathname.endsWith('/book_sync_contract'))value={version:1,protected:true,enabled:true,authorized:true};
   else if(u.pathname.endsWith('/get_module_state')){const m=data[u.searchParams.get('p_module')];value=m?[m]:[];}
   else if(u.pathname.endsWith('/put_module_state')){const body=req.postDataJSON();const current=data[body.p_module]?.revision||0;data[body.p_module]={revision:current+1,payload:body.p_payload};value=current+1;}
