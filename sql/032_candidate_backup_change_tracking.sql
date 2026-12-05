@@ -21,6 +21,7 @@ BEGIN
    RAISE EXCEPTION 'Module identity is immutable';
   END IF;
   IF NEW.payload IS NOT DISTINCT FROM OLD.payload THEN RETURN NEW; END IF;
+  IF v_module='preferences' AND jsonb_typeof(NEW.payload)='object' AND jsonb_typeof(OLD.payload)='object' AND (NEW.payload-'lastBackupAt') IS NOT DISTINCT FROM (OLD.payload-'lastBackupAt') THEN RETURN NEW; END IF;
  END IF;
  IF v_module IN ('book','catalogs','planning','reminders','preferences') THEN
   INSERT INTO mf_next.personal_backup_revision(owner_id) VALUES(v_owner)
