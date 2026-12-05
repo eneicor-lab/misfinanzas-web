@@ -132,3 +132,23 @@ test('Active session rejects operations after suspension',async({page})=>{
  });
  expect(result).toEqual({denied:true,cleared:true,closed:1,reads:1});
 });
+
+ test('Personal backup status uses authenticated owner scope and rejects suspension',async({page})=>{
+ await page.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
+ await page.goto('/');
+ const result=await page.evaluate(async()=>{
+ let active=true,calls=0,scoped=false;
+ const user={id:'44444444-4444-4444-8444-444444444444',email:'qa@example.invalid',email_confirmed_at:'2026-01-01'};
+ const client=MF_SESSION_CLIENT.create({base:'https://synthetic.supabase.co',key:'sb_publishable_synthetic_12345678901234567890',fetch:async(url,options)=>{
+ const p=new URL(url);let value;
+ if(p.pathname==='/auth/v1/token')value={access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,user};
+ else if(p.pathname==='/auth/v1/user')value=user;
+ else if(p.pathname.endsWith('/current_access_active'))value=active;
+ else if(p.pathname.endsWith('/personal_backup_status')){calls++;scoped=options.headers.Authorization==='Bearer synthetic'&&options.headers['Accept-Profile']==='mf_next'&&!p.search&&!options.body;value={status:'pending',dataRevision:16,backedRevision:15};}
+ else throw Error('Unexpected synthetic endpoint');
+ return new Response(JSON.stringify(value),{status:200});
+ }});
+ await client.login(user.email,'synthetic');const status=await client.personalBackupStatus();active=false;let denied=false;try{await client.personalBackupStatus();}catch(e){denied=e.status===403;}return {status,calls,scoped,denied};
+ });
+ expect(result).toEqual({status:{status:'pending',dataRevision:16,backedRevision:15},calls:1,scoped:true,denied:true});
+ });
