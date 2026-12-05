@@ -1,0 +1,37 @@
+# Réplica documental v1.0
+Fuente canónica: https://docs.google.com/document/d/1YxEQu1t9Pdfa5YRuGOdlTFTdwplcYK4Ufud66JQofok/edit
+Corte 2026-12-05. El HEAD citado corresponde al checkpoint anterior a este commit documental.
+
+﻿MISFINANZAS — Gobierno documental e índice de continuidad
+Versión 1.0 | Corte 2026-12-05 | Autoridad: Chat 7 y titular
+Estado: consolidación inicial; inventario histórico y aceptación aún abiertos.
+1. Regla permanente
+Ninguna decisión, requisito, diseño, prueba o cambio se considera consolidado hasta registrarse en la fuente correspondiente, versionarse, verificarse y sincronizarse. Drive MisFinanzas - App es punto de entrada documental; GitHub conserva código y evidencia técnica. No depender de memoria conversacional. Consultar primero Índice Maestro universal vigente (3.1 verificado hoy): https://drive.google.com/file/d/18gYYOts4HYzaog8ximt5V0o3EEZuaCCJ/view
+Aplicar BRÚJULA, PUENTE, ECONO, ADMINISTRADOR, PAER, RCOE, SAMR. No cambiar Skills universales por particularidades del proyecto. No transferir automáticamente. Reutilizar evidencia válida; no repetir pruebas sin cambios. Registrar decisiones durante ejecución. Conservar históricos. Antes de cierre verificar publicación, réplicas y respaldo SHA-256; si falta evidencia declarar pendiente. Cada registro incluye ID, fecha, fuente, decisión, versión, estado, evidencia, responsable y siguiente acción.
+2. Línea base funcional recuperada (reconciliación histórica pendiente)
+Aplicación personal monousuario MisFinanzas web y Android; no roles multiusuario. Identidad aprobada: banco turquesa sobre azul, nombre MisFinanzas, Acerca de: Creado por: Eduardo Neisa Cortés. Fidelidad a diseños originales, no rediseñar sin autorización. Cuentas predeterminadas y ocultas, movimientos ingreso/gasto/transferencia/reembolso; efectivo, cuenta o TC desde movimientos. TC: cuotas, intereses, cuota de manejo, edición; no duplicar gasto bancario al comprar. Préstamos recibidos y otorgados diferenciados y editables; separar capital e interés. Beneficiarios categorizados; categorías y subcategorías. Obligaciones periódicas o únicas, incluyendo suscripciones semestrales/anuales y fechas configurables; componentes Coomeva y pagos parciales. Reservas, metas, panorama financiero, indicadores y gráficos; ayuda contextual y asistentes aprobados. Notificaciones sincronizadas, resolución/cancelación/reprogramación, lectura configurable; respaldo Drive e integridad SHA-256 con restauración aislada. Autenticación, bloqueo, ojo contraseña, huella Android opcional. Lanzar definitiva solo con autorización expresa; preservar configuración y titular, limpiar pruebas bajo control, ocultar después. No ejecutar ahora.
+3. Arquitectura y restricciones
+Repositorio eneicor-lab/misfinanzas-web. Supabase Free, un proyecto, aislamiento lógico, RLS y acceso titular; rol mf_backup solo lectura. No instalar componentes en PC corporativo, no contratar servicios, no modificar producción ni ejecutar transición definitiva sin autorización. No incluir secretos ni datos financieros reales en documentos de QA. 
+4. Checkpoint verificable
+PR 9 consultado 2026-12-05: abierto, borrador, no fusionado; base main b68e2fe34dd54e5b07509378b11524cc9a9129a1; rama fix/acceptance-276-finance-ux, HEAD 2587897a375a06f3bb2229e0665bef3b3bdb773c. https://github.com/eneicor-lab/misfinanzas-web/pull/9
+Versión base 2.7.6. SQL 022: titular reportó tres contratos true; no nueva comprobación real. CI 46757896144 pasó prueba sintética focal anterior; no acredita HEAD actual, regresión integral ni aceptación física. Prueba añadida de edición TC en HEAD; ejecución pendiente de verificar. No fusionar/publicar hasta regresión financiera y visual, conservación de datos, aceptación titular. No Lanzar definitiva.
+5. Registro de incidencias de aceptación
+MF-01: ocultar cuenta abre ventana externa; diálogo interno candidato, comprobar cancelar/aceptar y persistencia.
+MF-02: navegación Tarjetas y préstamos; candidato, validar web/Android.
+MF-03: TC desde Movimientos; candidato, prueba sintética anterior compra única sin débito bancario; ampliar pagos, reversión, cuotas.
+MF-04: edición TC; candidato nombre/cupo, prueba nueva pendiente; validar conservación histórica y condiciones completas.
+MF-05: intereses y cuota de manejo; acceso candidato, validar cálculo, contabilización y persistencia.
+MF-06: beneficiarios categorizados; candidato, prueba sintética anterior; preservar anteriores sin clasificar.
+MF-07: préstamos recibidos/otorgados diferenciados; candidato, validar capital/interés y conciliación.
+MF-08: edición préstamos; candidato parcial, validar condiciones completas y no reescribir histórico.
+MF-09: logo web; mismo PNG en cabecera/login/favicon, duplicación de texto y escala; preservar marca y launcher Android. Recuperación binaria por conector falló UTF-8; no corrección aplicada. Todos abiertos hasta evidencia suficiente.
+6. Índice documental
+D01 Gobierno e índice: este documento v1.0. D02 Documento Maestro y contexto: línea base inicial sección 2; recuperar históricos y reconciliar. D03 Matriz requisitos: https://github.com/eneicor-lab/misfinanzas-web/blob/b68e2fe34dd54e5b07509378b11524cc9a9129a1/docs/requirements-276.json (parcial, no sustituye históricos). D04 QA y aceptación: https://github.com/eneicor-lab/misfinanzas-web/blob/b68e2fe34dd54e5b07509378b11524cc9a9129a1/docs/ACEPTACION_TITULAR.md y sección 5; completar matriz. D05 diseños originales: recuperar y catalogar, no reconstruir por inferencia. D06 manual usuario y D07 manual técnico: localizar y conciliar con versión real. D08 checkpoint: sección 4. D09 decisiones: secciones 1–3 y 5, completar historial con fuentes. D10 eficiencia: reutilizar CI y auditoría; evitar repetición, agrupar cambios; registrar resultados y consumo disponible sin inventar métricas. D11 manifiesto y respaldo documental: pendiente de generar y verificar.
+D12 Auditoría Gemini: https://docs.google.com/document/d/1BuOfcP0W416WCcLVBmU-G7-Oeq_6S3KafiN9BMdrD1c/edit
+D13 Retorno QA Gemini: https://docs.google.com/document/d/1cTZTK5_-W_OlKGAmrslCP47R12b93c0M0DFcesPH_Yg/edit
+D14 BD histórica: https://docs.google.com/spreadsheets/d/18CdRnCdUrsJ3fY_4SSsn8NryKMdUEC5kMgGpK-0z7WA/edit
+D15 respaldos: https://drive.google.com/drive/folders/1LpuaGJ5xTfsnPkv0rBDx_n_ZqKVcXUXY
+D16 respaldos cifrados: https://drive.google.com/drive/folders/1HDeYYyfPeCdm9sVyzptIRmo_371NN-d1
+D17 firma Android: https://drive.google.com/drive/folders/16HasJpIFzliFjJsQRhKHwXriALjpAd6j (no copiar secretos).
+7. Sincronización y continuidad
+Chat 7 integra; Work/Codex ejecutan solo por misión autorizada y retorno obligatorio; Gemini audita en paralelo, sin cambios productivos. Cada entorno consulta este índice y fuentes vigentes antes de ejecutar, devuelve cambios y evidencia. No declarar sincronización por mera disponibilidad de enlace. Réplica GitHub en rama de trabajo, sin fusionar por este documento. Verificar lectura de cada entorno; respaldo con manifiesto de bytes y prueba de integridad. Al cambiar versión, conservar anterior y actualizar índice. No exigir al titular repetir decisiones. Si falta fuente, registrar vacío y recuperar; no inventar. Estado inicial: sincronización efectiva de entornos y respaldo integral pendientes.
