@@ -152,3 +152,52 @@ test('Active session rejects operations after suspension',async({page})=>{
  });
  expect(result).toEqual({status:{status:'pending',dataRevision:16,backedRevision:15},calls:1,scoped:true,denied:true});
  });
+
+for(const admin of [false,true])test(`Permanent test account controls: administrator=${admin}`,async({page})=>{
+ const owner='11111111-1111-4111-8111-111111111111';
+ let state='active';
+ let reads=0;
+ const mutations=[];
+ await page.route('https://yjzgpspxvmimduuemxms.supabase.co/**',route=>{
+  const request=route.request();
+  const url=new URL(request.url());
+  const part=url.pathname.split('/').at(-1);
+  const user={id:owner,email:'qa@example.invalid',email_confirmed_at:'2026-01-01'};
+  const responses={
+   token:{access_token:'synthetic-only',refresh_token:'synthetic-only',expires_in:3600,user},
+   user,current_access_active:true,
+   book_sync_contract:{version:1,protected:true,enabled:true,authorized:true},
+   get_module_state:url.searchParams.get('p_module')==='book'?[{revision:1,payload:structuredClone(fresh)}]:[],
+   release_status:{phase:'testing',test_mode:true,can_launch:true,test_owner:owner},
+   is_platform_admin:admin
+  };
+  if(part==='admin_test_status'){reads++;return route.fulfill({json:{configured:true,status:state}});}
+  if(part==='admin_set_test_active'){
+   const payload=request.postDataJSON();
+   mutations.push(payload);
+   state=payload.p_active?'active':'suspended';
+   return route.fulfill({json:true});
+  }
+  if(Object.hasOwn(responses,part))return route.fulfill({json:responses[part]});
+  return route.fulfill({status:404,json:{message:'Unexpected synthetic request'}});
+ });
+ await page.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
+ await page.goto('/');
+ await page.locator('#email').fill('qa@example.invalid');
+ await page.locator('#password').fill('Synthetic+QA!12345');
+ await page.locator('#signIn').click();
+ await expect(page.locator('#application')).toBeVisible();
+ await page.locator('#userIdentity').click();
+ await page.locator('#userMenu').getByRole('button',{name:'Seguridad y acceso'}).click();
+ await expect(page.locator('#pageTitle')).toHaveText('Seguridad y acceso');
+ if(!admin){
+  await expect(page.getByRole('heading',{name:'Usuario permanente de pruebas'})).toHaveCount(0);
+  expect(reads).toBe(0);
+  expect(mutations).toEqual([]);
+ }else{
+  await page.getByRole('button',{name:'Suspender usuario de pruebas'}).click();
+  await page.getByRole('button',{name:'Habilitar usuario de pruebas'}).click();
+  await expect(page.getByRole('button',{name:'Suspender usuario de pruebas'})).toBeVisible();
+  expect(mutations).toEqual([{p_active:false},{p_active:true}]);
+ }
+});
