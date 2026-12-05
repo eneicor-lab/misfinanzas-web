@@ -84,3 +84,22 @@ test('Acceptance: internal hide dialog, beneficiary classification, TC in expens
  await page.locator('dialog.mf-inline-confirm').getByRole('button',{name:'Cancelar'}).click();
  await expect(page.locator('dialog.mf-inline-confirm')).toHaveCount(0);
 });
+
+test('Suspended identity cannot open financial application',async({page})=>{
+ const owner='22222222-2222-4222-8222-222222222222';
+ let checks=0,financialRequests=0;
+ await page.route('https://yjzgpspxvmimduuemxms.supabase.co/**',route=>{
+  const u=new URL(route.request().url());
+  if(u.pathname==='/auth/v1/token')return route.fulfill({json:{access_token:'synthetic-only',refresh_token:'synthetic-only',expires_in:3600,user:{id:owner,email:'suspended@example.invalid',email_confirmed_at:'2026-01-01'}}});
+  if(u.pathname.endsWith('/current_access_active')){checks++;return route.fulfill({json:false});}
+  if(u.pathname.includes('/rest/v1/'))financialRequests++;
+  return route.fulfill({status:403,json:{message:'Denied'}});
+ });
+ await page.goto('/');
+ await page.locator('#email').fill('suspended@example.invalid');
+ await page.locator('#password').fill('Synthetic+QA!12345');
+ await page.locator('#signIn').click();
+ await expect.poll(()=>checks).toBeGreaterThan(0);
+ await expect(page.locator('#application')).toBeHidden();
+ expect(financialRequests).toBe(0);
+});
