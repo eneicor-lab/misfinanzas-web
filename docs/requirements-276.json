@@ -376,6 +376,55 @@
       "evidence": [
         "Actions 46551263081: revocación y recuperación de permiso; publicación, retirada y estado persistente en emulador."
       ]
+    },
+    {
+      "id": "MUS-01",
+      "title": "Autorización privada y límite de usuarios",
+      "status": "PENDIENTE",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-02",
+      "title": "Aislamiento servidor, sesiones, caché y colas",
+      "status": "PENDIENTE",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-03",
+      "title": "Configuración inicial individual reanudable",
+      "status": "PENDIENTE",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-04",
+      "title": "Drive personal y recuperación individual",
+      "status": "PENDIENTE",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-05",
+      "title": "Programación individual de respaldos y notificaciones",
+      "status": "PENDIENTE",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-06",
+      "title": "Suspensión por inactividad configurable 60/80/90 días",
+      "status": "PENDIENTE",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-07",
+      "title": "Administración separada sin acceso financiero ajeno",
+      "status": "PENDIENTE",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
     }
   ],
   "excluded": [
@@ -385,7 +434,7 @@
     "Papelera financiera general"
   ],
   "constraints": [
-    "Un titular",
+    "Multiusuario privado por invitación; aislamiento por identidad; sin cambio de usuario dentro de sesión",
     "No ejecutar Lanzar definitiva",
     "Sin instalaciones PC ni servicios nuevos",
     "Reutilizar motores y evidencias"
