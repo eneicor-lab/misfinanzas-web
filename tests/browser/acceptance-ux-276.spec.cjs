@@ -104,3 +104,31 @@ test('Suspended identity cannot open financial application',async({page})=>{
  await expect(page.locator('#application')).toBeHidden();
  expect(financialRequests).toBe(0);
 });
+
+test('Active session rejects operations after suspension',async({page})=>{
+ await page.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
+ await page.goto('/');
+ const result=await page.evaluate(async()=>{
+  let active=true,closed=0,reads=0;
+  const user={id:'33333333-3333-4333-8333-333333333333',email:'qa@example.invalid',email_confirmed_at:'2026-01-01'};
+  const client=MF_SESSION_CLIENT.create({base:'https://synthetic.supabase.co',key:window.MF_SAFETY.publicKey('sb_publishable_synthetic_12345678901234567890')?'sb_publishable_synthetic_12345678901234567890': 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.synthetic',onClose:()=>closed++,fetch:async(url)=>{
+   const p=new URL(url).pathname;
+   let value;
+   if(p==='/auth/v1/token')value={access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,user};
+   else if(p.endsWith('/current_access_active'))value=active;
+   else if(p==='/auth/v1/user')value=user;
+   else if(p.endsWith('/get_module_state')){reads++;value=[];}
+   else throw Error('Unexpected synthetic endpoint');
+   return new Response(JSON.stringify(value),{status:200});
+  }});
+  await client.login(user.email,'synthetic');
+  await client.get('book');
+  active=false;
+  let denied=false;
+  try{await client.get('book');}catch(e){denied=e.status===403;}
+  let cleared=false;
+  try{client.session();}catch{cleared=true;}
+  return {denied,cleared,closed,reads};
+ });
+ expect(result).toEqual({denied:true,cleared:true,closed:1,reads:1});
+});
