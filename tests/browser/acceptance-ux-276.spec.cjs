@@ -95,6 +95,7 @@ test('Suspended identity cannot open financial application',async({page})=>{
   if(u.pathname.includes('/rest/v1/'))financialRequests++;
   return route.fulfill({status:403,json:{message:'Denied'}});
  });
+ await page.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
  await page.goto('/');
  await page.locator('#email').fill('suspended@example.invalid');
  await page.locator('#password').fill('Synthetic+QA!12345');
