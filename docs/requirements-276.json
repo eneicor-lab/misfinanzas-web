@@ -433,15 +433,21 @@
       "id": "MUS-08",
       "title": "Respaldo condicionado a revisión de datos; último uso independiente del último cambio",
       "decision": "DEC-MF-007",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 47532374749 SUCCESS: consulta de estado sintética y rechazo por suspensión; Drive y SQL reales pendientes."
+      ]
     },
     {
       "id": "MUS-09",
       "title": "Inventario y revocación individual de dispositivos y sesiones",
       "decision": "DEC-MF-008",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Commit 2598d72; Actions 47532759017 SUCCESS: suite sintética de regresión, no acredita revocación real ni prueba específica de interfaz."
+      ]
     },
     {
       "id": "MUS-10",
@@ -546,6 +552,27 @@
       "evidence": [
         "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
       ]
+    },
+    {
+      "id": "MUS-12",
+      "title": "Usuario permanente de pruebas y administración exclusiva por titular",
+      "decision": "DEC-MF-009",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-13",
+      "title": "Reinicio exclusivo de datos sintéticos con respaldo y confirmación; escenarios conservables",
+      "decision": "DEC-MF-009",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-14",
+      "title": "Liberación no destructiva, funciones candidatas por identidad y QA aislada de cambios compartidos",
+      "decision": "DEC-MF-009",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
     }
   ],
   "excluded": [
@@ -556,7 +583,7 @@
   ],
   "constraints": [
     "Multiusuario privado por invitación; aislamiento por identidad; sin cambio de usuario dentro de sesión",
-    "No ejecutar Lanzar definitiva",
+    "Sustituir Lanzar definitiva por liberación no destructiva; prohibida limpieza global",
     "Sin instalaciones PC ni servicios nuevos",
     "Reutilizar motores y evidencias"
   ]
