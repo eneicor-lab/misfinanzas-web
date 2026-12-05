@@ -4,7 +4,7 @@ BEGIN;
 CREATE OR REPLACE FUNCTION mf_next.personal_backup_snapshot(p_owner uuid)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT jsonb_build_object('owner',r.owner_id,'revision',r.data_revision,
- 'modules',coalesce((SELECT jsonb_object_agg(m.module,m.payload) FROM mf_next.module_state m
+ 'modules',coalesce((SELECT jsonb_object_agg(m.module,CASE WHEN m.module='preferences' AND jsonb_typeof(m.payload)='object' THEN m.payload-'lastBackupAt' ELSE m.payload END) FROM mf_next.module_state m
  WHERE m.owner_id=r.owner_id AND m.module IN ('book','catalogs','planning','reminders','preferences')),'{}'::jsonb))
  FROM mf_next.personal_backup_revision r
  WHERE r.owner_id=p_owner AND r.data_revision>r.backed_revision
