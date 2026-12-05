@@ -1,6 +1,5 @@
-# Réplica documental v1.0
+# Réplica documental v1.1
 Fuente canónica: https://docs.google.com/document/d/1YxEQu1t9Pdfa5YRuGOdlTFTdwplcYK4Ufud66JQofok/edit
-Corte 2026-12-05. El HEAD citado corresponde al checkpoint anterior a este commit documental.
 
 ﻿MISFINANZAS — Gobierno documental e índice de continuidad
 Versión 1.0 | Corte 2026-12-05 | Autoridad: Chat 7 y titular
@@ -35,3 +34,10 @@ D16 respaldos cifrados: https://drive.google.com/drive/folders/1HDeYYyfPeCdm9sVy
 D17 firma Android: https://drive.google.com/drive/folders/16HasJpIFzliFjJsQRhKHwXriALjpAd6j (no copiar secretos).
 7. Sincronización y continuidad
 Chat 7 integra; Work/Codex ejecutan solo por misión autorizada y retorno obligatorio; Gemini audita en paralelo, sin cambios productivos. Cada entorno consulta este índice y fuentes vigentes antes de ejecutar, devuelve cambios y evidencia. No declarar sincronización por mera disponibilidad de enlace. Réplica GitHub en rama de trabajo, sin fusionar por este documento. Verificar lectura de cada entorno; respaldo con manifiesto de bytes y prueba de integridad. Al cambiar versión, conservar anterior y actualizar índice. No exigir al titular repetir decisiones. Si falta fuente, registrar vacío y recuperar; no inventar. Estado inicial: sincronización efectiva de entornos y respaldo integral pendientes.
+
+
+8. Complemento de consolidación — 2026-12-05
+D03: matriz original 44 requisitos (AYU 15, ASI 7, GFI 5, OPE 5, NOT 12); conservar estados y evidencias, no sustituir por resumen. D06: fuente única de manual y ayuda web/help-content.js, localizada y leída en GitHub; README.md confirma exportación HTML y prohíbe duplicar textos. D07: README.md contiene arquitectura, seguridad, actualización y recuperación; manual técnico exhaustivo aún no localizado. Referencias fijadas al commit c4d054109226297ccdcddbfe4c56b5b6631da4dc: https://github.com/eneicor-lab/misfinanzas-web/blob/c4d054109226297ccdcddbfe4c56b5b6631da4dc/web/help-content.js y https://github.com/eneicor-lab/misfinanzas-web/blob/c4d054109226297ccdcddbfe4c56b5b6631da4dc/README.md
+D05: antecedentes gráficos recuperados del proyecto, 13/11/2026: Infografía de presupuesto con Microsoft 365.png (propuesta inicial); Interfaz de Mi Presupuesto Financiero.png (concepto); Panel financiero Mi Presupuesto.png (referencia tablero/acceso). No acreditan aprobación definitiva ni arquitectura actual. Conservar originales. Identidad final y pantallas aprobadas completas pendientes de reconciliar.
+Conciliación Gemini: H01=MF01; H02=MF02; H03=MF03; H04=MF04/05; H05=MF06; H06=MF07/08. MF09 posterior. No faltan dos incidencias independientes en el retorno inicial. Criterios contables: compra TC única, pago de capital no duplica gasto, intereses/cargos separados; préstamo otorgado activo, cobro separa capital/interés; conservar histórico, cuotas y redondeo. No adoptar SLA 300 ms, seguros, reglas de imputación o motores adicionales sin autorización. No asumir columnas de BD propuestas por auditoría.
+Réplica v1.0 publicada y leída en GitHub: c4d054109226297ccdcddbfe4c56b5b6631da4dc. Esta ampliación es revisión 1.1; conserva contenido v1.0. Sincronización de lectura en Work/Codex/Gemini y respaldo integral todavía pendientes. No se modifica producción.
