@@ -387,9 +387,12 @@
     {
       "id": "MUS-02",
       "title": "Aislamiento servidor, sesiones, caché y colas",
-      "status": "PENDIENTE",
+      "status": "EVIDENCIA_PARCIAL",
       "decision": "DEC-MF-001 a 006",
-      "productVersion": "2.7.6"
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 47530762739: rechazo sintético de identidad suspendida y operación en sesión activa; aislamiento real y revocación servidor pendientes."
+      ]
     },
     {
       "id": "MUS-03",
@@ -424,6 +427,34 @@
       "title": "Administración separada sin acceso financiero ajeno",
       "status": "PENDIENTE",
       "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-08",
+      "title": "Respaldo condicionado a revisión de datos; último uso independiente del último cambio",
+      "decision": "DEC-MF-007",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-09",
+      "title": "Inventario y revocación individual de dispositivos y sesiones",
+      "decision": "DEC-MF-008",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-10",
+      "title": "MFA, recuperación segura y autorización de nuevos dispositivos",
+      "decision": "DEC-MF-008",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-11",
+      "title": "Cifrado local y acceso offline limitado ante revocación",
+      "decision": "DEC-MF-008",
+      "status": "PENDIENTE",
       "productVersion": "2.7.6"
     }
   ],
