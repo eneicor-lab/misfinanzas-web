@@ -108,3 +108,9 @@ El titular confirmó la instalación de 022 en el proyecto existente. La web 2.7
 - Fallos intermedios corregidos sin aprobarlos falsamente: componente demostrativo servido en lugar del inicio real, dependencias Chrome/ffmpeg, locadores de navegación, nombres accesibles duplicados, desbordamiento de Calendario a 360px y ancho mínimo de tablas web que interfería con menú Android. La ejecución de cierre es la evidencia prevalente para los cambios de este frente.
 - Sigue pendiente cotejo integral de **todas** las pantallas contra paquete visual aprobado, cierre de criterios parciales y pendientes de `docs/requirements-276.json`, compilación/actualización de APK firmada sobre revisión final y publicación web/APK idénticas en 2.7.6. No utilizar la APK firmada de `2b7ce32` como si incorporara los ajustes posteriores.
 - `main` y release públicos siguen 2.7.5. No se ejecutó `Lanzar definitiva` ni se validó físicamente huella. Este registro es evidencia parcial, no aceptación ni cierre integral.
+
+### DEC-MF-009 · retiro de la transición destructiva
+- Web y Android retiraron el diálogo y las llamadas de mutación de la transición histórica. Se conserva la recuperación local cifrada de recibos históricos completados.
+- SQL 043 candidata sustituye el cuerpo de `release_admin(uuid,text,jsonb)` por una denegación y revoca ejecución a roles API. No opera sobre tablas ni ejecuta limpieza.
+- PostgreSQL local sintético: dos aplicaciones de 043, rechazo de ejecución a roles API y al propietario de la función, conservación de los datos. JavaScript: opción histórica inaccesible, recibo histórico reconocido, 56 recursos web/Android idénticos.
+- Pendientes: inventario de rutas de servidor desplegadas, inspección de estados históricos abiertos, QA integral en aislado y verificación antes de aplicar 043. No se modificó Supabase real.
