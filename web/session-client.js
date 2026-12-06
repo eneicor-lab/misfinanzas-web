@@ -34,7 +34,36 @@
   const revokeFinal=token=>raw('/auth/v1/logout?scope=local',{method:'POST',token}).catch(()=>{});
   async function recoverPassword(fragment,password){if(!root.MF_SAFETY.strongPassword(password))throw Error('Usa al menos 12 caracteres con mayúsculas, minúsculas, números y símbolos');const params=new URLSearchParams(fragment.replace(/^#/,''));if(params.get('type')!=='recovery'||!params.get('access_token'))throw Error('El enlace de recuperación no es válido');const token=params.get('access_token');const user=await raw('/auth/v1/user',{token});if(!user?.id||!user.email_confirmed_at)throw Error('La cuenta debe estar verificada');await raw('/auth/v1/user',{method:'PUT',body:{password},token});await revokeFinal(token);}
   async function updateProfile(name,avatarColor){if(typeof name!=='string'||name.trim().length<2||name.length>100||!/^#[a-f0-9]{6}$/i.test(avatarColor))throw Error('Revisa tu nombre y avatar');const user=await authorized('/auth/v1/user',{method:'PUT',body:{data:{full_name:name.trim(),avatar_color:avatarColor}}});if(user?.id!==current?.user.id)throw Error('El perfil no corresponde a esta sesión');current.user=user;onRefresh();return session();}
+  async function totpFactors(){
+   const user=await authorized('/auth/v1/user');
+   if(user?.id!==current?.user.id)throw Error('La sesión cambió');
+   return (user.factors||[]).filter(f=>f.factor_type==='totp');
+  }
+  async function prepareTotp(){
+   const factors=await totpFactors();
+   const existing=factors.find(f=>f.status==='verified')||factors.find(f=>f.status==='unverified');
+   if(existing)return {id:existing.id,unverified:existing.status==='unverified'};
+   const enrollment=await authorized('/auth/v1/factors',{method:'POST',body:{factor_type:'totp'}});
+   if(!enrollment?.id||!enrollment.totp?.secret)throw Error('No se pudo configurar el segundo factor');
+   return {id:enrollment.id,secret:enrollment.totp.secret};
+  }
+  async function verifyTotp(id,code){
+   if(!/^[0-9]{6}$/.test(code))throw Error('Introduce los seis dígitos de tu aplicación de autenticación');
+   const started=epoch,owner=session().user.id,path='/auth/v1/factors/'+encodeURIComponent(id);
+   const challenge=await authorized(path+'/challenge',{method:'POST',body:{}});
+   if(!challenge?.id||epoch!==started)throw Error('No se pudo verificar el segundo factor');
+   const result=await authorized(path+'/verify',{method:'POST',body:{challenge_id:challenge.id,code}});
+   const next=accept(result.user?result:{...result,user:current.user});
+   if(epoch!==started||next.user.id!==owner||!next.refresh)throw Error('La sesión cambió');
+   current=next;
+   onRefresh();
+  }
+  async function cancelTotpEnrollment(id){
+   const factor=(await totpFactors()).find(f=>f.id===id&&f.status==='unverified');
+   if(factor)await authorized('/auth/v1/factors/'+encodeURIComponent(id),{method:'DELETE'});
+  }
   return Object.freeze({
+   prepareTotp,verifyTotp,cancelTotpEnrollment,
    adminTestStatus:()=>authorized('/rest/v1/rpc/admin_test_status',{headers:profile}),
    adminSetTestActive:active=>authorized('/rest/v1/rpc/admin_set_test_active',{
     method:'POST',headers:profile,body:{p_active:active}
