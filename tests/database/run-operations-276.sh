@@ -52,6 +52,23 @@ install_candidate_access() {
  done
 }
 if [[ "${MF_COMMIT_MESSAGE:-}" == *"[migration-qa]"* ]]; then
+ # Create a second confirmed identity through isolated Auth admin API, then obtain a real session.
+ node <<'JS'
+ const assert=require('node:assert/strict');
+ const crypto=require('node:crypto');
+ (async()=>{
+ const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+ const body=enc({alg:'HS256',typ:'JWT'})+'.'+enc({role:'service_role',exp:Math.floor(Date.now()/1000)+300});
+ const token=body+'.'+crypto.createHmac('sha256',process.env.GOTRUE_JWT_SECRET).update(body).digest('base64url');
+ const base='http://127.0.0.1:9999';
+ const credentials={email:'synthetic-second@example.invalid',password:'Synthetic+Second!123456'};
+ const created=await fetch(base+'/admin/users',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({...credentials,email_confirm:true})});
+ assert(created.ok,'Second isolated Auth identity creation failed: '+created.status);
+ const login=await fetch(base+'/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(credentials)});
+ assert(login.ok,'Second isolated Auth login failed: '+login.status);
+ console.log('PASS second verified isolated identity and session created');
+ })().catch(e=>{console.error(e.message);process.exitCode=1});
+JS
  # Isolated legacy RPC fixture: exercise retirement without invoking historical cleanup.
  pg -d postgres <<'SQL'
 DO $$ BEGIN
