@@ -40,6 +40,20 @@ test('Acceptance: internal hide dialog, beneficiary classification, TC in expens
  await expect(page.locator('#content')).toContainText('Familia');
  await navigate('Tarjetas y préstamos','Tarjetas y préstamos');
  await expect(page.locator('#content')).toContainText('Préstamos otorgados');
+ const original=await page.evaluate(()=>JSON.stringify(MF_APP_STORE.read().state.bank.events));
+ await page.getByRole('button',{name:'Prestar dinero',exact:true}).click();
+ await page.locator('#field-person').fill('Hija sintética');
+ await page.locator('#field-categoryId').selectOption('family');
+ await page.locator('#field-amount').fill('1000');
+ await page.locator('#saveRecord').click();
+ const confirmLoan=page.getByRole('dialog',{name:'Confirmar operación'});
+ await expect(confirmLoan).toContainText('salida real del capital');
+ await confirmLoan.getByRole('button',{name:'Cancelar'}).click();
+ await expect(confirmLoan).toHaveCount(0);
+ expect(await page.evaluate(()=>JSON.stringify(MF_APP_STORE.read().state.bank.events))).toBe(original);
+ const cancel=page.locator('#editDialog').getByRole('button',{name:'Cancelar',exact:true});
+ if(await cancel.isVisible())await cancel.click();
+
  await page.getByRole('button',{name:'Nueva tarjeta',exact:true}).click();
  await page.locator('#field-name').fill('TC sintética');
  await page.locator('#field-limit').fill('90000');
@@ -196,7 +210,12 @@ for(const admin of [false,true])test(`Permanent test account controls: administr
   expect(mutations).toEqual([]);
  }else{
   await page.getByRole('button',{name:'Suspender usuario de pruebas'}).click();
+  await page.getByRole('dialog',{name:'Suspender identidad de pruebas'}).getByRole('button',{name:'Cancelar'}).click();
+  expect(mutations).toEqual([]);
+  await page.getByRole('button',{name:'Suspender usuario de pruebas'}).click();
+  await page.getByRole('dialog',{name:'Suspender identidad de pruebas'}).getByRole('button',{name:'Aceptar'}).click();
   await page.getByRole('button',{name:'Habilitar usuario de pruebas'}).click();
+  await page.getByRole('dialog',{name:'Habilitar identidad de pruebas'}).getByRole('button',{name:'Aceptar'}).click();
   await expect(page.getByRole('button',{name:'Suspender usuario de pruebas'})).toBeVisible();
   expect(mutations).toEqual([{p_active:false},{p_active:true}]);
  }

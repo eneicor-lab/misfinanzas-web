@@ -67,7 +67,7 @@ function state(){return store.read().state;}
 function balances(includeHidden=false){const s=state();return Object.fromEntries(Object.keys(s.bank.accounts).filter(id=>includeHidden||s.bank.accounts[id].hidden!==true).map(id=>[id,MF_BANK.balance(s.bank,id)]));}
 function button(label,fn,cls){const b=el('button',label,cls);b.type='button';b.onclick=()=>Promise.resolve().then(fn).catch(e=>tell(e.message,true));return b;}
 function actions(...bs){const d=el('div',undefined,'actions');d.append(...bs);return d;}
-let operationsUI;function opsUI(){return operationsUI??=MF_OPERATIONS_UI.create({state,read,save,commit,E,el,button,actions,table,form,field,money,today,uid,navigate,render,accountOptions,agendaRows,movement,addAccount,addCard,addLoan,addSchedule,notificationSettings,remoteBackupSettings,ensureBeneficiary,getOnboarding:()=>api.getPersonalOnboarding(),saveOnboarding:(revision,steps,finish)=>api.savePersonalOnboarding(revision,steps,finish),requireOperations:async()=>{const c=await api.operationsContract();if(!c?.authorized||c.loan_agreements!==true)throw Error('Las operaciones nuevas requieren instalar el contrato aditivo autorizado');}});}
+let operationsUI;function opsUI(){return operationsUI??=MF_OPERATIONS_UI.create({state,read,save,commit,E,el,button,actions,table,form,field,money,today,uid,navigate,render,accountOptions,agendaRows,movement,addAccount,addCard,addLoan,addSchedule,notificationSettings,remoteBackupSettings,ensureBeneficiary,confirmInside,getOnboarding:()=>api.getPersonalOnboarding(),saveOnboarding:(revision,steps,finish)=>api.savePersonalOnboarding(revision,steps,finish),requireOperations:async()=>{const c=await api.operationsContract();if(!c?.authorized||c.loan_agreements!==true)throw Error('Las operaciones nuevas requieren instalar el contrato aditivo autorizado');}});}
 function table(head,rows){if(!rows.length)return el('p','No hay registros. Puedes agregarlos desde esta pantalla.','empty');const box=el('div',undefined,'table-scroll'+(window.MF_NATIVE&&head.length>=4?' mobile-card-table':'')),t=el('table'),thead=el('thead'),tr=el('tr');for(const h of head)tr.append(el('th',h));thead.append(tr);const body=el('tbody');for(const row of rows){const r=el('tr');for(const value of row){const c=el('td');if(window.MF_NATIVE)c.dataset.label=String(head[r.children.length]||'');value instanceof Node?c.append(value):c.textContent=String(value??'');r.append(c);}body.append(r);}t.append(thead,body);box.append(t);return box;}
 function addPasswordVisibility(input){
  const toggle=el('button',undefined,'password-visibility');
@@ -184,17 +184,17 @@ let manageHiddenAccounts=false,auditAccount='';
 function normalAccounts(){return Object.values(state().bank.accounts).filter(a=>a.hidden!==true);}
 function defaultAccount(kind){return normalAccounts().find(a=>a[kind==='income'?'defaultIncome':'defaultExpense'])?.id||'';}
 function ordinaryEvents(events){return events.filter(e=>![e.from,e.to,e.adjustedAccount].filter(Boolean).some(id=>state().bank.accounts[id]?.hidden===true));}
-function confirmAccountHide(){
+function confirmInside(title,message,label=title){
  return new Promise(resolve=>{
-  const dialog=el('dialog');dialog.className='mf-inline-confirm';dialog.setAttribute('aria-label','Confirmar ocultar cuenta');
-  const text=el('p','Ocultar esta cuenta de las listas, selectores y consolidados. Sus movimientos se conservarán íntegros y podrán consultarse expresamente. ¿Continuar?');
+  const dialog=el('dialog');dialog.className='mf-inline-confirm';dialog.setAttribute('aria-label',label);
+  const text=el('p',message);
   const controls=el('div',undefined,'actions'),accept=button('Aceptar',()=>{approved=true;dialog.close();}),cancel=button('Cancelar',()=>dialog.close(),'secondary');
-  let approved=false;controls.append(accept,cancel);dialog.append(el('h2','Ocultar cuenta'),text,controls);
+  let approved=false;controls.append(accept,cancel);dialog.append(el('h2',title),text,controls);
   dialog.addEventListener('close',()=>{dialog.remove();resolve(approved);},{once:true});
   document.body.append(dialog);dialog.showModal();
  });
 }
-async function toggleAccountVisibility(id){const account=state().bank.accounts[id];if(!account.hidden&&!await confirmAccountHide())return;await commit(s=>{const bank=clone(s.bank),a=bank.accounts[id];a.hidden=!a.hidden;if(a.hidden){a.defaultIncome=false;a.defaultExpense=false;}return E.replaceBank(s,bank);});}
+async function toggleAccountVisibility(id){const account=state().bank.accounts[id];if(!account.hidden&&!await confirmInside('Ocultar cuenta','Ocultar esta cuenta de las listas, selectores y consolidados. Sus movimientos se conservarán íntegros y podrán consultarse expresamente. ¿Continuar?','Confirmar ocultar cuenta'))return;await commit(s=>{const bank=clone(s.bank),a=bank.accounts[id];a.hidden=!a.hidden;if(a.hidden){a.defaultIncome=false;a.defaultExpense=false;}return E.replaceBank(s,bank);});}
 function accountDetail(id){let dialog=$('accountDetail');if(!dialog){dialog=el('dialog');dialog.id='accountDetail';document.body.append(dialog);}dialog.replaceChildren();const a=state().bank.accounts[id],history=state().bank.events.filter(e=>e.from===id||e.to===id||e.adjustedAccount===id).slice().reverse();dialog.append(el('h2',a.name),el('p','Compromisos próximos conocidos: '+money(MF_SAFETY.sum(coverageRows().filter(x=>x.accountId===id).map(x=>x.total-x.paid)))),el('p',(a.subtype==='cash'?'Efectivo':'Bancaria')+' · Saldo individual actual: '+money(MF_BANK.balance(state().bank,id))),el('p',a.hidden?'Cuenta oculta; consulta explícita de auditoría.':'El saldo no incluye cupos de tarjetas de crédito.'),table(['Fecha','Concepto','Importe'],history.map(e=>[e.date,e.concept,money(e.amount)])),button('Cerrar detalle',()=>dialog.close()));dialog.showModal();}
 function coverageRows(){return MF_ACCOUNT_COVERAGE.coverage(state().bank.accounts,balances(true),agendaRows().filter(x=>x.paid<x.total));}
 function renderAccounts(target){const bs=balances(true),projections=coverageRows(),accounts=manageHiddenAccounts?Object.values(state().bank.accounts):normalAccounts();target.append(actions(button('Nueva cuenta',addAccount),button(manageHiddenAccounts?'Volver a cuentas visibles':'Administrar cuentas ocultas',()=>{manageHiddenAccounts=!manageHiddenAccounts;render();},'secondary')),el('p','Total en cuentas visibles: '+money(MF_SAFETY.sum(normalAccounts().map(a=>bs[a.id])))+'. Dinero propio; no incluye cupos de tarjetas.'),el('p','Cobertura estimada a60días: compromisos conocidos, orden cronológico y, en la misma fecha, identificador estable. No incluye ingresos futuros no confirmados.'),table(['Cuenta','Tipo','Saldo individual','Comprometido / proyección60días','Preferencia / visibilidad','Acciones'],accounts.map(a=>[a.name,a.subtype==='cash'?'Efectivo':'Bancaria',money(bs[a.id]),money(MF_SAFETY.sum(projections.filter(x=>x.accountId===a.id).map(x=>x.total-x.paid)))+' / '+money(projections.filter(x=>x.accountId===a.id).at(-1)?.remaining??bs[a.id]),(a.hidden?'Oculta':a.defaultIncome&&a.defaultExpense?'Predeterminada para ingresos y gastos':a.defaultIncome?'Predeterminada para ingresos':a.defaultExpense?'Predeterminada para gastos':'Visible'),actions(button('Editar',()=>editAccount(a.id),'secondary'),button('Detalle',()=>accountDetail(a.id),'secondary'),button(a.hidden?'Desocultar':'Ocultar',()=>toggleAccountVisibility(a.id),'secondary'))])));}
@@ -443,6 +443,9 @@ function renderTestAdministration(target){
    if(!current())return;
    action.disabled=true;
    try{
+    const confirmed=await confirmInside(activate?'Habilitar identidad de pruebas':'Suspender identidad de pruebas',
+     activate?'La identidad de pruebas podrá iniciar una sesión nueva. ¿Continuar?':'Se revocarán las sesiones de la identidad de pruebas. Sus datos se conservarán. ¿Continuar?');
+    if(!current()||!confirmed){action.disabled=false;return;}
     if(await api.adminSetTestActive(activate)!==true)throw Error('No se confirmó el cambio.');
     if(current())await load();
    }catch{
