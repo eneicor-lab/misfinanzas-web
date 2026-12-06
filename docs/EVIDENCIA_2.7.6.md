@@ -120,3 +120,7 @@ El titular confirmó la instalación de 022 en el proyecto existente. La web 2.7
 - SQL 044 candidata concede ejecución solo a los dos RPC acotados de 042. La suspensión revoca sesiones de la identidad de pruebas. No concede privilegios sobre tablas ni habilita reinicio de datos.
 - PostgreSQL local sintético: se verificaron estado, suspensión, reactivación, revocación exclusiva de la identidad de pruebas y denegación a anónimo, usuario real no administrador y administrador sin AAL2. Regresión `npm test` y paridad de 56 recursos aprobadas.
 - Pendientes: Auth real y navegador, provisionamiento de la identidad permanente, respaldo verificado y reinicio acotado con confirmación. 044 no aplicada en producción.
+
+
+### Integración de entrega — 2026-12-06
+Chat 7 verifica que el run 47632660064 omitió QA autenticada por condición de mensaje del commit. Activar el workflow existente mediante marcadores [deliver-apk] [focused-ui], sin modificar producción ni publicar automáticamente. La firma y el ensayo de actualización quedan sujetos a éxito de QA y recuperación de identidad existente.
