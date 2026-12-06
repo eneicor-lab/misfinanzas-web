@@ -30,7 +30,6 @@
    await recoverFinal(receipt);
   }catch{/* Status unavailable. Ordinary access is managed separately. */}
  }
- $('mfReleaseResume').onclick=()=>{display(state);$('mfReleaseStatus').textContent='Introduce de nuevo la contraseña definitiva y confirma el respaldo para reanudar. La limpieza completada no se repetirá.';if(!dialog.open)dialog.showModal();};
  async function recoverFinal(s){
   const marker='mf_release_initialized_'+s.job_id;if(vault.storage.getItem(marker)==='true'||recovering)return;recovering=true;finalState=s;
   root.MF_RELEASE_LOCKED=true;if(!recovery.open)recovery.showModal();$('mfFinalRecoveryStatus').textContent='Preparando recuperación segura de la instalación definitiva.';$('mfFinalRecoveryRetry').disabled=true;
