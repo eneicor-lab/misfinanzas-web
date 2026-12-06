@@ -52,6 +52,14 @@ install_candidate_access() {
  done
 }
 if [[ "${MF_COMMIT_MESSAGE:-}" == *"[migration-qa]"* ]]; then
+ # Isolated legacy RPC fixture: exercise retirement without invoking historical cleanup.
+ pg -d postgres <<'SQL'
+DO $ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
+END $;
+CREATE FUNCTION mf_next.release_admin(p_owner uuid,p_action text,p_payload jsonb) RETURNS jsonb LANGUAGE sql AS $ SELECT '{}'::jsonb $;
+GRANT EXECUTE ON FUNCTION mf_next.release_admin(uuid,text,jsonb) TO authenticated,service_role;
+SQL
  pg -d postgres -c 'CREATE ROLE mf_backup NOLOGIN'
  pg -d postgres -f /sql/023_backup_notification_result.sql
  for f in sql/0{23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50}_candidate_*.sql; do
