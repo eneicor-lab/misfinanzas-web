@@ -72,6 +72,10 @@ echo 'PASS backup inbox reporting is idempotent, closes prior failure, and grant
 
 
 if [[ "${MF_COMMIT_MESSAGE:-}" == *"[focused-ui]"* ]]; then
+ # The current session client requires the same private access RPC as the candidate.
+ for f in 023_candidate_notification_owner_resolution.sql 025_candidate_private_access_registry.sql 026_candidate_access_gates.sql; do
+  pg -d postgres -f "/sql/$f"
+ done
  node tests/notification-reconcile-276.test.cjs
  node tests/help-export-276.test.cjs
  node tests/seed-catalog-fixture-274.cjs
