@@ -46,6 +46,17 @@ pg -d postgres -f /sql/021_notification_state_sync.sql
 pg -d postgres -f /sql/021_notification_state_sync.sql
 pg -d postgres -f /sql/024_card_actual_principal.sql
 pg -d postgres -f /sql/024_card_actual_principal.sql
+install_candidate_access() {
+ for f in 023_candidate_notification_owner_resolution.sql 025_candidate_private_access_registry.sql 026_candidate_access_gates.sql; do
+  pg -d postgres -f "/sql/$f"
+ done
+}
+if [[ "${MF_COMMIT_MESSAGE:-}" == *"[access-qa]"* ]]; then
+ install_candidate_access
+ node tests/session-totp.test.cjs
+ node tests/session-totp-real.cjs
+ exit
+fi
 export OPS_SNAPSHOT="$RUNNER_TEMP/operations-book.json"
 node tests/operations-276.test.cjs
 node tests/receivable-versions-276.test.cjs
@@ -72,10 +83,7 @@ echo 'PASS backup inbox reporting is idempotent, closes prior failure, and grant
 
 
 if [[ "${MF_COMMIT_MESSAGE:-}" == *"[focused-ui]"* ]]; then
- # The current session client requires the same private access RPC as the candidate.
- for f in 023_candidate_notification_owner_resolution.sql 025_candidate_private_access_registry.sql 026_candidate_access_gates.sql; do
-  pg -d postgres -f "/sql/$f"
- done
+ install_candidate_access
  node tests/notification-reconcile-276.test.cjs
  node tests/help-export-276.test.cjs
  node tests/seed-catalog-fixture-274.cjs

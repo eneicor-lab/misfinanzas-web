@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   real-auth-finance:
-    if: "(github.ref_name == 'integration/misfinanzas-2.7.6' || contains(github.event.head_commit.message, '[deliver-apk]')) && !contains(github.event.head_commit.message, '[native-only]')"
+    if: "(github.ref_name == 'integration/misfinanzas-2.7.6' || contains(github.event.head_commit.message, '[deliver-apk]') || contains(github.event.head_commit.message, '[access-qa]')) && !contains(github.event.head_commit.message, '[native-only]')"
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     services:
