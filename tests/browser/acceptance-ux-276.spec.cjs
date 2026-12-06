@@ -201,3 +201,45 @@ for(const admin of [false,true])test(`Permanent test account controls: administr
   expect(mutations).toEqual([{p_active:false},{p_active:true}]);
  }
 });
+
+test('Initial setup saves progress, restores it on reopening and finalizes explicitly',async({page})=>{
+ const owner='11111111-1111-4111-8111-111111111111';
+ const user={id:owner,email:'qa@example.invalid',email_confirmed_at:'2026-01-01'};
+ let progress={revision:0,completedSteps:[],finishedAt:null};
+ await page.route('https://yjzgpspxvmimduuemxms.supabase.co/**',route=>{
+  const request=route.request();
+  const url=new URL(request.url());
+  const method=url.pathname.split('/').at(-1);
+  if(method==='save_personal_onboarding'){
+   const value=request.postDataJSON();
+   expect(value.p_revision).toBe(progress.revision);
+   progress={revision:progress.revision+1,completedSteps:value.p_steps,finishedAt:value.p_finish?'2026-12-06T00:00:00Z':null};
+   return route.fulfill({json:progress});
+  }
+  const responses={token:{access_token:'synthetic-only',refresh_token:'synthetic-only',expires_in:3600,user},
+   user,current_access_active:true,book_sync_contract:{version:1,protected:true,enabled:true,authorized:true},
+   get_module_state:url.searchParams.get('p_module')==='book'?[{revision:1,payload:structuredClone(fresh)}]:[],
+   release_status:{phase:'testing',test_mode:true,test_owner:owner},get_personal_onboarding:progress};
+  return Object.hasOwn(responses,method)?route.fulfill({json:responses[method]}):route.fulfill({status:404,json:{message:'Unexpected synthetic request'}});
+ });
+ await page.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
+ async function open(){
+  await page.goto('/');
+  await page.locator('#email').fill('qa@example.invalid');
+  await page.locator('#password').fill('Synthetic+QA!12345');
+  await page.locator('#signIn').click();
+  await expect(page.locator('#application')).toBeVisible();
+  await page.locator('#userIdentity').click();
+  await page.locator('#userMenu').getByRole('button',{name:'Configuración inicial',exact:true}).click();
+ }
+ await open();
+ const accounts=page.locator('#content section.card').filter({has:page.getByRole('heading',{name:'Cuentas y saldos iniciales'})});
+ await accounts.getByRole('button',{name:'Marcar revisado'}).click();
+ await expect(accounts.getByRole('button',{name:'Marcar pendiente'})).toBeVisible();
+ expect(progress.completedSteps).toEqual(['accounts']);
+ await open();
+ await expect(accounts.getByRole('button',{name:'Marcar pendiente'})).toBeVisible();
+ await page.getByRole('button',{name:'Finalizar configuración'}).click();
+ await expect(page.locator('#content')).toContainText('Configuración inicial finalizada');
+ expect(progress.revision).toBe(2);
+});

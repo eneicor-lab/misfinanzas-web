@@ -297,6 +297,70 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
  if(exportType==='indicators'||exportType==='all'){const events=MF_FINANCIAL_EXPORT.filterEvents(E.reportingEvents(b).filter(allowed).filter(visible),{category:exportCategory,person:exportPerson}),income=events.filter(e=>e.type==='income').reduce((n,e)=>n+e.amount,0),expenses=events.filter(e=>e.type==='expense').reduce((n,e)=>n+e.amount,0);add('Indicadores',[['Período','Ingresos COP','Gastos COP','Balance COP','Naturaleza'],[exportPeriod||'Todo',income,expenses,income-expenses,'Real']]);}
  if(exportType==='forecast'||exportType==='all')add('Proyección',[['Fecha','Concepto','Entrada COP','Salida COP','Saldo estimado COP','Naturaleza'],...O.forecast(b,calendarRows(today(),horizon()),{accountId:exportAccount}).rows.map(e=>[e.date,e.name,e.incoming,e.out,e.balance,e.estimated?'Proyección estimada':'Proyección confirmada, no realizada'])]);return sheets;}
  async function download(format){const sheets=exportSheets();if(format==='xlsx')await MF_DOWNLOAD.save('MisFinanzas_'+exportType+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',MF_FINANCIAL_EXPORT.xlsx(sheets));else for(const sheet of sheets)await MF_DOWNLOAD.save('MisFinanzas_'+sheet.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w.-]/g,'_')+'.csv','text/csv',new TextEncoder().encode(MF_FINANCIAL_EXPORT.csv(sheet.rows)));}
+ function resumableSetup(target){
+  const panel=el('section');
+  target.append(panel);
+  const steps=[
+   ['profile','Perfil y preferencias',[['Editar perfil',()=>navigate('profile')],['Preferencias',()=>navigate('preferences')]]],
+   ['accounts','Cuentas y saldos iniciales',[['Agregar cuenta',C.addAccount]]],
+   ['debts','Tarjetas y préstamos',[['Agregar tarjeta',C.addCard],['Préstamo recibido',C.addLoan],['Préstamo otorgado',grant]]],
+   ['catalogs','Categorías y beneficiarios',[['Categorías',()=>navigate('catalogs')],['Beneficiarios',()=>navigate('beneficiaries')]]],
+   ['obligations','Obligaciones y suscripciones',[['Agregar obligación',C.addSchedule]]],
+   ['goals','Presupuesto y metas',[['Planificación',()=>navigate('planning')]]],
+   ['notifications','Notificaciones',[['Configurar notificaciones',C.notificationSettings]]],
+   ['backup','Copias de seguridad',[['Configurar respaldo',C.remoteBackupSettings]]],
+   ['security','Seguridad y huella',[['Seguridad y acceso',()=>navigate('security')]]]
+  ];
+  const allowed=new Set(steps.map(([id])=>id));
+  let busy=false;
+  const valid=value=>Number.isInteger(value?.revision)&&value.revision>=0&&Array.isArray(value.completedSteps)&&value.completedSteps.every(id=>allowed.has(id));
+  function show(progress){
+   if(!panel.isConnected)return;
+   panel.replaceChildren(el('p',progress.finishedAt?'Configuración inicial finalizada. Puedes volver a revisar los pasos.':'Revisa los pasos a tu ritmo. Tu progreso se conserva en tu cuenta.'));
+   const selected=new Set(progress.completedSteps);
+   async function saveProgress(id,finish){
+    if(busy||!panel.isConnected)return;
+    busy=true;
+    if(id){
+     if(selected.has(id))selected.delete(id);
+     else selected.add(id);
+    }
+    const controls=Array.from(panel.querySelectorAll('button'));
+    controls.forEach(control=>{control.disabled=true;});
+    try{
+     const next=await C.saveOnboarding(progress.revision,[...selected],finish);
+     if(!valid(next))throw Error('Respuesta de configuración inválida');
+     show(next);
+    }catch{
+     if(panel.isConnected){
+      panel.replaceChildren(el('p','No se pudo confirmar el cambio. Consulta el progreso guardado antes de volver a intentarlo.'),button('Consultar progreso',load,'secondary'));
+     }
+    }finally{busy=false;}
+   }
+   for(const [id,name,links] of steps){
+    const row=el('section',undefined,'card');
+    const reviewed=selected.has(id);
+    row.append(el('h2',name),el('p',reviewed?'Revisado':'Pendiente'),
+     actions(...links.map(([label,open])=>button(label,open)),
+      button(reviewed?'Marcar pendiente':'Marcar revisado',()=>saveProgress(id,false),'secondary')));
+    panel.append(row);
+   }
+   if(!progress.finishedAt)panel.append(button('Finalizar configuración',()=>saveProgress(null,true),'secondary'));
+  }
+  async function load(){
+   panel.replaceChildren(el('p','Consultando progreso…'));
+   try{
+    const progress=await C.getOnboarding();
+    if(!valid(progress))throw Error('Respuesta de configuración inválida');
+    show(progress);
+   }catch{
+    if(!panel.isConnected)return;
+    panel.replaceChildren(el('p','El progreso por cuenta no está disponible. Puedes continuar con la configuración de esta instalación.'),button('Reintentar',load,'secondary'));
+    setup(panel);
+   }
+  }
+  void load();
+ }
  function setup(target){const progress=read('preferences').setupProgress||{},steps=[['Preferencias generales',()=>navigate('preferences')],['Cuentas y saldos iniciales',C.addAccount],['Tarjetas de crédito',C.addCard],['Préstamos recibidos',C.addLoan],['Préstamos otorgados',grant],['Obligaciones y suscripciones',C.addSchedule],['Presupuesto y metas',()=>navigate('planning')],['Seguridad y huella',()=>navigate('security')],['Notificaciones',C.notificationSettings],['Copias de seguridad',C.remoteBackupSettings]];target.append(el('p','Opcional. Conserva lo que ya tienes configurado; puedes omitir pasos y continuar luego.'));for(const [name,open]of steps){const row=el('section',undefined,'card');row.append(el('h2',name),el('p',progress[name]?.status||'Pendiente'),actions(button('Configurar',open),button('Marcar revisado',()=>{save('preferences',{...read('preferences'),setupProgress:{...progress,[name]:{status:'Revisado',at:new Date().toISOString()}}});render();},'secondary'),button('Omitir por ahora',()=>{save('preferences',{...read('preferences'),setupProgress:{...progress,[name]:{status:'Omitido',at:new Date().toISOString()}}});render();},'secondary')));target.append(row);}}
  function paymentEvidence(target, book) {
   const payments=book.debt.entries.filter(entry=>entry.kind==='card_payment'||entry.kind==='loan_payment');
@@ -340,7 +404,7 @@ function create(C){const O=root.MF_OPERATIONS,{state,read,save,commit,E,el,butto
  }else if(view==='monthly-close'){target.append(button('Cerrar mes o registrar revisión',closeMonth),el('p','Los cierres conservan su fotografía histórica. Las correcciones posteriores requieren una revisión explícita.'));for(const c of w().closes){const card=el('details'),summary=el('summary',c.month+' · revisión '+c.revision+' · '+c.at);const current=summaryMonth(c.month),fields=['accounts','income','expenses','transfers','obligations','financialCosts','eventIds','debts','receivables','planning'],changed=fields.some(k=>JSON.stringify(current[k])!==JSON.stringify(c.snapshot[k]));card.append(summary,el('p',changed?'Hay diferencias respecto al cierre conservado. Revisa y registra una nueva revisión justificada.':'El resumen financiero coincide con los registros disponibles del período.'),el('p',c.reason),el('p','Deudas y planificación capturadas al '+(c.snapshot.debtBalanceDate||c.at)+'; los movimientos y saldos corresponden al período indicado.'),el('p','Ingresos: '+money(c.snapshot.income)+' · Gastos: '+money(c.snapshot.expenses)),table(['Cuenta','Inicial','Final'],c.snapshot.accounts.map(a=>[a.name,money(a.opening),money(a.closing)])));target.append(card);}
  }else if(view==='search'){const input=el('input');input.type='search';input.value=searchTerm;input.placeholder='Buscar movimientos, cuentas, personas y conceptos';input.setAttribute('aria-label','Búsqueda global');const results=el('div');function query(){searchTerm=input.value;results.replaceChildren();const rows=O.search(state(),{reminders:read('reminders'),planning:read('planning'),catalogs:read('catalogs')},searchTerm);results.append(table(['Grupo','Registro','Acción'],rows.map(r=>[r.group,r.label,button('Consultar',()=>showRecord(r),'secondary')])));}input.oninput=query;target.append(input,results);query();
  }else if(view==='exports'){target.append(el('p','Exportación financiera para análisis. No equivale a un respaldo integral. Los archivos contienen datos privados; guárdalos de forma segura.'),select('Información',exportType,[['movements','Movimientos'],['balances','Saldos'],['obligations','Obligaciones'],['credit','Tarjetas y préstamos'],['planning','Presupuestos'],['indicators','Indicadores'],['forecast','Proyecciones'],['all','Todas las hojas']],v=>{exportType=v;if(v==='credit'){exportAccount='';exportPeriod='';}if(!['movements','indicators','all'].includes(v)){exportCategory='';exportPerson='';}render();}),select('Cuenta',exportAccount,[['','Todas las visibles'],...accountOptions()],v=>{exportAccount=v;render();}),select('Tipo de movimiento',exportKind,[['all','Todos'],['income','Ingreso'],['expense','Gasto'],['transfer','Transferencia']],v=>{exportKind=v;render();}));const month=el('input');month.type='month';month.value=exportPeriod;month.disabled=['balances','credit'].includes(exportType);month.setAttribute('aria-label','Mes de exportación; vacío para todo');month.onchange=()=>{exportPeriod=month.value;};const category=el('input');category.placeholder='Categoría exacta (opcional)';category.setAttribute('aria-label','Categoría de exportación');category.value=exportCategory;category.disabled=!['movements','indicators','all'].includes(exportType);category.oninput=()=>exportCategory=category.value;const person=el('input');person.placeholder='Beneficiario exacto (opcional)';person.setAttribute('aria-label','Beneficiario de exportación');person.value=exportPerson;person.disabled=!['movements','indicators','all'].includes(exportType);person.oninput=()=>exportPerson=person.value;target.append(month,category,person,actions(button('Descargar Excel',()=>download('xlsx')),button('Descargar CSV',()=>download('csv'),'secondary')));
- }else if(view==='setup'){setup(target);
+ }else if(view==='setup'){resumableSetup(target);
  }else return false;return true;}
  return{renderPage,renderExtra,template,grant,collect,reconcile,creditTerms,amortizationFields,calendarRows,summaryMonth,exportSheets,update};
 }
