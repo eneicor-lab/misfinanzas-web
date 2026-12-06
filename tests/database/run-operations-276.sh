@@ -109,6 +109,22 @@ BEGIN
   RAISE EXCEPTION 'Uninvited write accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
+ INSERT INTO mf_next.platform_admin(owner_id) VALUES(a) ON CONFLICT DO NOTHING;
+ UPDATE mf_next.access_capacity SET max_users=2,invitation_minutes=30 WHERE singleton;
+ INSERT INTO mf_next.access_invitation(email,created_by,expires_at) VALUES(lower(mail),a,now()+interval '30 minutes') RETURNING id INTO inv;
+ IF NOT mf_next.accept_private_invitation(inv) THEN RAISE EXCEPTION 'Enrollment failed'; END IF;
+ IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION 'Enrolled identity denied'; END IF;
+ IF NOT mf_next.accept_private_invitation(inv) THEN RAISE EXCEPTION 'Enrollment retry failed'; END IF;
+ PERFORM mf_next.put_module_state('preferences',0,'{"qa":"second"}'::jsonb);
+ IF NOT EXISTS(SELECT 1 FROM mf_next.module_state WHERE owner_id=b AND module='preferences' AND payload->>'qa'='second') THEN RAISE EXCEPTION 'Second owner write missing'; END IF;
+ IF EXISTS(SELECT 1 FROM mf_next.module_state WHERE owner_id=a AND payload->>'qa'='second') THEN RAISE EXCEPTION 'Cross-owner write'; END IF;
+ INSERT INTO mf_next.revoked_session(owner_id,session_id) VALUES(b,sid);
+ IF mf_next.current_access_active() THEN RAISE EXCEPTION 'Revoked session authorized'; END IF;
+ BEGIN
+  PERFORM mf_next.put_module_state('preferences',1,'{}'::jsonb);
+  RAISE EXCEPTION 'Revoked write accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
 END $qa$;
 ROLLBACK;
 SQL
