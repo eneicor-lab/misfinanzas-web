@@ -54,10 +54,10 @@ install_candidate_access() {
 if [[ "${MF_COMMIT_MESSAGE:-}" == *"[migration-qa]"* ]]; then
  # Isolated legacy RPC fixture: exercise retirement without invoking historical cleanup.
  pg -d postgres <<'SQL'
-DO $ BEGIN
+DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
-END $;
-CREATE FUNCTION mf_next.release_admin(p_owner uuid,p_action text,p_payload jsonb) RETURNS jsonb LANGUAGE sql AS $ SELECT '{}'::jsonb $;
+END $$;
+CREATE FUNCTION mf_next.release_admin(p_owner uuid,p_action text,p_payload jsonb) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
 GRANT EXECUTE ON FUNCTION mf_next.release_admin(uuid,text,jsonb) TO authenticated,service_role;
 SQL
  pg -d postgres -c 'CREATE ROLE mf_backup NOLOGIN'
@@ -67,11 +67,11 @@ SQL
   pg -d postgres -f "/$f"
  done
  pg -d postgres <<'SQL'
-DO $ BEGIN
+DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='mf_next' AND table_name='app_owner' AND column_name='slot') THEN RAISE EXCEPTION 'Single owner restriction remains'; END IF;
  IF has_function_privilege('authenticated','mf_next.accept_private_invitation(uuid)','EXECUTE') THEN RAISE EXCEPTION 'Premature invitation grant'; END IF;
  IF NOT EXISTS(SELECT 1 FROM mf_next.app_owner) THEN RAISE EXCEPTION 'Existing owner lost'; END IF;
-END $;
+END $$;
 SQL
  echo 'PASS candidate migration installation and basic invariants'
  exit
