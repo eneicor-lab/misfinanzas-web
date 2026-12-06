@@ -26,6 +26,8 @@ test('password visibility and logout from the lock screen on both platforms',asy
  await page.route('https://yjzgpspxvmimduuemxms.supabase.co/**',async route=>{const request=route.request(),u=new URL(request.url());let body;
   if(u.pathname==='/auth/v1/token')body={access_token:'synthetic-token',refresh_token:'synthetic-refresh',expires_in:3600,user:{id:owner,email:'synthetic@example.invalid',email_confirmed_at:'2026-01-01',updated_at:'2026-01-01'}};
   else if(u.pathname==='/auth/v1/user')body={id:owner,email:'synthetic@example.invalid',email_confirmed_at:'2026-01-01',updated_at:'2026-01-01'};
+  else if(u.pathname.endsWith('/current_access_active'))body=true;
+  else if(u.pathname.endsWith('/is_platform_admin'))body=false;
   else if(u.pathname.endsWith('/book_sync_contract'))body={version:1,protected:true,enabled:true,authorized:true};
   else if(u.pathname.endsWith('/get_module_state')){const m=modules[u.searchParams.get('p_module')];body=m?[m]:[];}
   else if(u.pathname.endsWith('/put_module_state')){const d=request.postDataJSON(),prior=modules[d.p_module]?.revision||0;if(prior!==d.p_expected_revision)return route.fulfill({status:409,json:{message:'Synthetic revision conflict'}});body=prior+1;modules[d.p_module]={revision:body,payload:d.p_payload};}
