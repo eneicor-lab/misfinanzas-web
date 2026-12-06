@@ -51,6 +51,23 @@ install_candidate_access() {
   pg -d postgres -f "/sql/$f"
  done
 }
+if [[ "${MF_COMMIT_MESSAGE:-}" == *"[migration-qa]"* ]]; then
+ pg -d postgres -c 'CREATE ROLE mf_backup NOLOGIN'
+ pg -d postgres -f /sql/023_backup_notification_result.sql
+ for f in sql/0{23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50}_candidate_*.sql; do
+  echo "Applying $f"
+  pg -d postgres -f "/$f"
+ done
+ pg -d postgres <<'SQL'
+DO $ BEGIN
+ IF EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='mf_next' AND table_name='app_owner' AND column_name='slot') THEN RAISE EXCEPTION 'Single owner restriction remains'; END IF;
+ IF has_function_privilege('authenticated','mf_next.accept_private_invitation(uuid)','EXECUTE') THEN RAISE EXCEPTION 'Premature invitation grant'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM mf_next.app_owner) THEN RAISE EXCEPTION 'Existing owner lost'; END IF;
+END $;
+SQL
+ echo 'PASS candidate migration installation and basic invariants'
+ exit
+fi
 if [[ "${MF_COMMIT_MESSAGE:-}" == *"[access-qa]"* ]]; then
  install_candidate_access
  node tests/session-totp.test.cjs
