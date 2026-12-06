@@ -73,6 +73,28 @@ DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM mf_next.app_owner) THEN RAISE EXCEPTION 'Existing owner lost'; END IF;
 END $$;
 SQL
+ pg -d postgres <<'SQL'
+BEGIN;
+DO $qa$
+DECLARE a uuid; b uuid; sid uuid; inv uuid; mail text;
+BEGIN
+ SELECT owner_id INTO STRICT a FROM mf_next.app_owner;
+ SELECT id,email INTO b,mail FROM auth.users WHERE id<>a AND email_confirmed_at IS NOT NULL LIMIT 1;
+ IF b IS NULL THEN RAISE EXCEPTION 'Second verified QA identity missing'; END IF;
+ SELECT id INTO sid FROM auth.sessions WHERE user_id=b LIMIT 1;
+ IF sid IS NULL THEN RAISE EXCEPTION 'Second QA session missing'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',b::text,true);
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'session_id',sid)::text,true);
+ IF mf_next.current_access_active() THEN RAISE EXCEPTION 'Uninvited identity authorized'; END IF;
+ IF (mf_next.operations_contract()->>'authorized')::boolean THEN RAISE EXCEPTION 'Uninvited financial contract authorized'; END IF;
+ BEGIN
+  PERFORM mf_next.put_module_state('preferences',0,'{}'::jsonb);
+  RAISE EXCEPTION 'Uninvited write accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+END $qa$;
+ROLLBACK;
+SQL
  echo 'PASS candidate migration installation and basic invariants'
  exit
 fi
