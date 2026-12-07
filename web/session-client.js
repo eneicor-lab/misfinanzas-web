@@ -23,9 +23,17 @@
     const user=await raw('/auth/v1/user',{token:current.access});
     if(epoch!==started||user?.id!==current?.user.id)throw Error('La sesión cambió');
     const factor=(user.factors||[]).find(item=>item.factor_type==='totp'&&item.status==='verified');
-    if(factor){
+    let recovering=false;
+    if(!factor){
+     const enabled=await raw('/rest/v1/rpc/current_access_active',{headers:profile,token:current.access});
+     if(enabled===false)recovering=await raw('/rest/v1/rpc/emergency_recovery_pending',{headers:profile,token:current.access})===true;
+    }
+    if(factor||recovering){
      if(!confirmSecondFactor)throw Error('Se requiere verificar el segundo factor');
-     await confirmSecondFactor(code=>verifyTotp(factor.id,code,true));
+     await confirmSecondFactor({
+      verify:factor?code=>verifyTotp(factor.id,code,true):null,
+      recover:proof=>startEmergencyRecovery(proof,started),
+     });
     }
     await verifySession();
    }catch(error){
@@ -33,6 +41,25 @@
     throw error;
    }
    onReady(session());return session();
+  }
+  async function startEmergencyRecovery(code,started){
+   if(!/^[0-9a-f]{64}$/.test(code)||epoch!==started)throw Error('Revisa el código de recuperación');
+   const token=current.access;
+   const reset=await raw('/functions/v1/misfinanzas-emergency-recovery',{method:'POST',body:{code},token});
+   if(reset?.ready!==true||epoch!==started)throw Error('La recuperación no se confirmó');
+   const user=await raw('/auth/v1/user',{token});
+   if(epoch!==started||user?.id!==current?.user.id)throw Error('La sesión cambió');
+   for(const factor of user.factors||[]){
+    if(factor.status==='unverified')await raw('/auth/v1/factors/'+encodeURIComponent(factor.id),{method:'DELETE',token});
+   }
+   if(epoch!==started)throw Error('La sesión cambió');
+   const factor=await raw('/auth/v1/factors',{method:'POST',body:{factor_type:'totp'},token});
+   if(epoch!==started||!factor?.id||!factor.totp?.secret)throw Error('No se pudo configurar el factor de reemplazo');
+   return {secret:factor.totp.secret,verify:async value=>{
+    await verifyTotp(factor.id,value,true);
+    if(await authorized('/rest/v1/rpc/finish_emergency_recovery',{method:'POST',headers:profile,body:{}})!==true)
+     throw Error('La recuperación no se completó');
+   }};
   }
   async function access(){if(!current)throw Error('Inicia sesión');if(current.expires>Date.now()+60000)return current.access;
    if(!refreshing){const started=epoch,token=current.refresh;refreshing=(async()=>{try{const data=await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:token}});if(epoch!==started)throw Error('La sesión cambió');current=accept(data);onRefresh();return current.access;}catch(e){if(epoch===started){current=null;epoch++;onClose();}throw e;}finally{refreshing=null;}})();}return refreshing;
@@ -99,6 +126,7 @@
    if(factor)await authorized('/auth/v1/factors/'+encodeURIComponent(id),{method:'DELETE'});
   }
   return Object.freeze({
+   issueEmergencyRecovery:code=>authorized('/rest/v1/rpc/issue_emergency_recovery',{method:'POST',headers:profile,body:{p_code:code}}),
    bindPersonalDevice:(credential,label=null,platform=null)=>authorized('/rest/v1/rpc/bind_personal_device',{
     method:'POST',headers:profile,body:{p_credential:credential,p_label:label,p_platform:platform}
    }),

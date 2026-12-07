@@ -1,6 +1,6 @@
 # Despliegue coordinado de MisFinanzas
 
-Usar la revisión candidata congelada y su evidencia de QA. Verificar en el proyecto de destino qué migraciones ya están aplicadas. La prueba aislada instala las candidatas en orden numérico desde 023 hasta 054. Los archivos históricos 023 y 024 con numeración duplicada pertenecen a la base que reproduce el entorno de QA. No ejecutar de nuevo la base instalada ni los instaladores históricos de titular único.
+Usar la revisión candidata congelada y su evidencia de QA. Verificar en el proyecto de destino qué migraciones ya están aplicadas. La prueba aislada instala las candidatas en orden numérico desde 023 hasta 055. Los archivos históricos 023 y 024 con numeración duplicada pertenecen a la base que reproduce el entorno de QA. No ejecutar de nuevo la base instalada ni los instaladores históricos de titular único.
 
 1. Verificar un respaldo técnico recuperable del esquema, datos y Auth antes del corte. Registrar la revisión publicada y los artefactos que permiten restituir web y Android.
 2. Preparar los servicios de la misma revisión. La función `misfinanzas-invite` usa las credenciales integradas de Supabase únicamente en servidor. Comprobar que la URL HTTPS de retorno incluida en su código está permitida y que el correo de invitación llega a la cuenta sintética autorizada del entorno de validación.
@@ -13,3 +13,5 @@ La 053 y la función `misfinanzas-personal-drive` requieren un cliente OAuth de 
 Programar la acción privada `schedule` de esa función desde el entorno servidor, con autenticación de servicio custodiada y sin publicar el secreto. Evalúa la configuración individual en hora de Bogotá y omite titulares sin cambios pendientes. La recuperación usa la última copia confirmada del titular y exige MFA antes de verificar y descifrar sus bytes. Verificar ambos recorridos con una cuenta Drive de ensayo antes del corte.
 
 Antes de inscribir un segundo propietario en destino, conciliar la consulta de programación del respaldo técnico central. El selector histórico de `tools/backup_schedule.py` presupone una sola fila de propietario. La candidata 047 conserva la identidad original antes de habilitar múltiples propietarios y expone solo su configuración de horario a `mf_backup`. Verificar que el workflow vigente incluye el lector compatible antes de inscribir la segunda identidad. Mantener evidencia del respaldo técnico antes del cambio.
+
+La 055 requiere la función `misfinanzas-emergency-recovery`. Validar con identidad sintética el reemplazo de un factor perdido, la purga de sesiones anteriores, la reanudación y la invalidación del código después de completar la recuperación.

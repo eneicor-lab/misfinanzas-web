@@ -204,3 +204,8 @@ header .brand-symbol {
   border: 1px solid #1bc4d0;
   background: #112b49 url("brand-icon.png") no-repeat center 31% / 400%;
 }
+
+.metric-icon svg { width: 1.55rem; height: 1.55rem; vertical-align: middle; }
+.dashboard-goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .55rem; margin: .55rem 0; }
+.dashboard-goal > small, .dashboard-goal > progress { grid-column: 1 / -1; }
+.dashboard-goal > strong { overflow-wrap: anywhere; }

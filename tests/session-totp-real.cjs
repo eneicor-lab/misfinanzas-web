@@ -53,7 +53,7 @@ if(require.main===module)(async()=>{
   await api.logout();
   await assert.rejects(api.login('synthetic-ui@example.invalid','Synthetic+UI!123456'),/segundo factor/);
   await new Promise(resolve=>setTimeout(resolve,31000-Date.now()%30000));
-  const access=await api.login('synthetic-ui@example.invalid','Synthetic+UI!123456',async verify=>{
+  const access=await api.login('synthetic-ui@example.invalid','Synthetic+UI!123456',async ({verify})=>{
    const headers={Authorization:'Bearer '+passwordToken,'Accept-Profile':'mf_next'};
    const gate=await fetch('http://127.0.0.1:3001/rpc/current_access_active',{headers});
    assert.equal(await gate.json(),false,'The password-only session must be denied');

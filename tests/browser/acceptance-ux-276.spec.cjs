@@ -114,6 +114,7 @@ test('Suspended identity cannot open financial application',async({page})=>{
   if(u.pathname==='/auth/v1/token')return route.fulfill({json:{access_token:'synthetic-only',refresh_token:'synthetic-only',expires_in:3600,user:{id:owner,email:'suspended@example.invalid',email_confirmed_at:'2026-01-01'}}});
   if(u.pathname==='/auth/v1/user')return route.fulfill({json:{id:owner,email:'suspended@example.invalid',email_confirmed_at:'2026-01-01',factors:[]}});
   if(u.pathname.endsWith('/current_access_active')){checks++;return route.fulfill({json:false});}
+  if(u.pathname.endsWith('/emergency_recovery_pending'))return route.fulfill({json:false});
   if(u.pathname.includes('/rest/v1/'))financialRequests++;
   return route.fulfill({status:403,json:{message:'Denied'}});
  });

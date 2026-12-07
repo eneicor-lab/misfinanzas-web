@@ -81,7 +81,7 @@ GRANT EXECUTE ON FUNCTION mf_next.release_admin(uuid,text,jsonb) TO authenticate
 SQL
  pg -d postgres -c 'CREATE ROLE mf_backup NOLOGIN'
  pg -d postgres -f /sql/023_backup_notification_result.sql
- for f in sql/0{23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54}_candidate_*.sql; do
+ for f in sql/0{23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55}_candidate_*.sql; do
   echo "Applying $f"
   pg -d postgres -f "/$f"
  done
@@ -195,6 +195,21 @@ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
  RESET ROLE;
+ DELETE FROM mf_next.revoked_session WHERE owner_id=b AND session_id=sid;
+ SET LOCAL ROLE authenticated;
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'session_id',sid,'aal','aal2')::text,true);
+ IF NOT mf_next.issue_emergency_recovery(repeat('d',64)) THEN RAISE EXCEPTION 'Could not issue recovery code'; END IF;
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'session_id',sid,'aal','aal1')::text,true);
+ BEGIN
+  PERFORM mf_next.begin_emergency_recovery(repeat('e',64));
+  RAISE EXCEPTION 'Incorrect recovery code accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ IF mf_next.begin_emergency_recovery(repeat('d',64))->>'owner' IS DISTINCT FROM b::text
+ OR NOT mf_next.emergency_recovery_pending() OR mf_next.current_access_active() THEN
+  RAISE EXCEPTION 'Recovery session was granted access without a replacement factor';
+ END IF;
+ RESET ROLE;
 END $qa$;
 ROLLBACK;
 SQL
@@ -208,6 +223,9 @@ SQL
  fi
  if [[ "$MF_COMMIT_MESSAGE" == *"[device-qa]"* ]]; then
   MF_DEVICE_RELOGIN=1 node tests/session-totp-real.cjs
+ fi
+ if [[ "$MF_COMMIT_MESSAGE" == *"[emergency-qa]"* ]]; then
+  node --experimental-strip-types tests/emergency-recovery-real.cjs
  fi
  exit
 fi
