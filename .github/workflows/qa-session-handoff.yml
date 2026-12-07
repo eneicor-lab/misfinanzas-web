@@ -1,0 +1,33 @@
+name: MisFinanzas session handoff QA
+on:
+  push:
+    branches: [fix/inc-mf-session-sync]
+permissions:
+  contents: read
+jobs:
+  isolated-handoff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: mf_handoff_qa
+          POSTGRES_PASSWORD: synthetic-only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node tests/session-handoff.test.cjs
+          node tests/book-sync.test.cjs
+          node tools/check-assets.cjs
+      - run: psql -X -v ON_ERROR_STOP=1 -f tests/database/session-handoff.sql
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGDATABASE: mf_handoff_qa
+          PGPASSWORD: synthetic-only

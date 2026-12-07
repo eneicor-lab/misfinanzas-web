@@ -52,7 +52,32 @@ async function biometricEntry(){
 function renderBiometricSettings(target){if(!window.MF_BIO)return;target.append(el('h2','Huella dactilar'),el('p',bioEnabled?'Activada en este dispositivo. Siempre puedes usar tu contraseña.':bioAvailable?'Opcional: activar después de ingresar con correo y contraseña.':'Configura una huella en los ajustes de Android para activar esta opción.'));if(bioEnabled)target.append(button('Desactivar huella',async()=>{await clearBiometric();render();},'secondary'));else if(bioAvailable)target.append(button('Activar huella',async()=>{if(!passwordAuthenticated)throw Error('Primero vuelve a ingresar con tu contraseña vigente');await api.verifySession();const grant={...await vault.deviceGrant(session().owner),...api.biometricGrant()};await bioRequest('enroll',grant);bioEnabled=true;bioControls();render();}));}
 if(window.MF_BIO){MF_BIO.onmessage=event=>{try{const d=JSON.parse(event.data),item=bioPending.get(d.id);if(!item)return;clearTimeout(item.timer);bioPending.delete(d.id);d.error?item.reject(Error(d.error)):item.resolve(d);}catch{}};}
 
-const api=MF_SESSION_CLIENT.create({base:config.url,key:config.publicKey,onRefresh:()=>{if(bioEnabled)void saveBiometric().catch(()=>clearBiometric());},onClose:()=>{nativeRegisteredEpoch=null;nativeStateEnabled=false;if(window.MF_NATIVE)void nativeRequest('clearState').catch(()=>{});void clearBiometric();ready=false;vault.lock();wipeDialogs();$('content').replaceChildren();$('application').hidden=true;if(!closingSession){$('access').hidden=false;$('loginForm').hidden=false;}} });
+const tabSessionKey='mf_encrypted_tab_session_v1';
+function discardTabSession(){try{sessionStorage.removeItem(tabSessionKey);}catch{}}
+function retainTabSession(){
+ if(window.MF_NATIVE||!vault.unlocked)return;
+ try{sessionStorage.setItem(tabSessionKey,vault.sealTabSession(api.biometricGrant()));}catch{}
+}
+async function recoverTabSession(email,password){
+ if(window.MF_NATIVE||!vault.exists)return false;
+ let sealed;
+ try{sealed=sessionStorage.getItem(tabSessionKey);}catch{return false;}
+ if(!sealed)return false;
+ await vault.unlock(password,{authenticated:true});
+ try{
+  const grant=vault.openTabSession(sealed);
+  if(grant.email?.toLowerCase()!==email.toLowerCase()){vault.lock();return false;}
+  await api.resumeTab(grant);
+  await vault.bindOwner(session().owner);
+  retainTabSession();
+  return true;
+ }catch(error){
+  vault.lock();
+  discardTabSession();
+  throw error;
+ }
+}
+const api=MF_SESSION_CLIENT.create({base:config.url,key:config.publicKey,onRefresh:()=>{retainTabSession();if(bioEnabled)void saveBiometric().catch(()=>clearBiometric());},onClose:()=>{discardTabSession();nativeRegisteredEpoch=null;nativeStateEnabled=false;if(window.MF_NATIVE)void nativeRequest('clearState').catch(()=>{});void clearBiometric();ready=false;vault.lock();wipeDialogs();$('content').replaceChildren();$('application').hidden=true;if(!closingSession){$('access').hidden=false;$('loginForm').hidden=false;}} });
 const session=()=>api.session();
 let recoveredRows=null;const transport={...api,get:name=>{if(recoveredRows?.has(name)){const row=recoveredRows.get(name);recoveredRows.delete(name);return Promise.resolve(row);}return api.get(name);}};
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);if(cls)x.className=cls;return x;}
@@ -203,11 +228,11 @@ let manageHiddenAccounts=false,auditAccount='';
 function normalAccounts(){return Object.values(state().bank.accounts).filter(a=>a.hidden!==true);}
 function defaultAccount(kind){return normalAccounts().find(a=>a[kind==='income'?'defaultIncome':'defaultExpense'])?.id||'';}
 function ordinaryEvents(events){return events.filter(e=>![e.from,e.to,e.adjustedAccount].filter(Boolean).some(id=>state().bank.accounts[id]?.hidden===true));}
-function confirmInside(title,message,label=title){
+function confirmInside(title,message,label=title,actionLabel='Aceptar'){
  return new Promise(resolve=>{
   const dialog=el('dialog');dialog.className='mf-inline-confirm';dialog.setAttribute('aria-label',label);
   const text=el('p',message);
-  const controls=el('div',undefined,'actions'),accept=button('Aceptar',()=>{approved=true;dialog.close();}),cancel=button('Cancelar',()=>dialog.close(),'secondary');
+  const controls=el('div',undefined,'actions'),accept=button(actionLabel,()=>{approved=true;dialog.close();}),cancel=button('Cancelar',()=>dialog.close(),'secondary');
   let approved=false;controls.append(accept,cancel);dialog.append(el('h2',title),text,controls);
   dialog.addEventListener('close',()=>{dialog.remove();resolve(approved);},{once:true});
   document.body.append(dialog);dialog.showModal();
@@ -771,7 +796,7 @@ async function initialize(newLocalKey){await transitionReady;storage=vault.stora
  bookSync=new MF_BOOK_SYNC.Sync({store,storage,engine:E,transport,session,allowWrites:true});moduleSync=new MF_MODULE_SYNC.Sync({storage,transport,sessionId:()=>session().owner,sessionEpoch:()=>session().epoch,allowWrites:true,validators});notificationSync=new MF_NOTIFICATION_STATE.SharedSync({storage,transport,owner:()=>session().owner,epoch:()=>session().epoch,validate:validators.notifications,allowWrites:true});const originalModulePush=moduleSync.push.bind(moduleSync),originalModulePull=moduleSync.pull.bind(moduleSync);moduleSync.push=(name,...args)=>name==='notifications'?notificationSync.push():originalModulePush(name,...args);moduleSync.pull=(name,...args)=>name==='notifications'?notificationSync.pull():originalModulePull(name,...args);
  dirty.clear();for(const x of JSON.parse(storage.getItem('mf_integrated_pending')||'[]'))dirty.add(x);hydrating=true;
  try{await recoverRestoredCatalog();if(!dirty.has('book'))await bookSync.pull({replaceLocal:true});for(const name of Object.keys(KEYS)){if(name==='notifications'||!dirty.has(name))await moduleSync.pull(name,{replaceLocal:true});if(storage.getItem(KEYS[name])===null)storage.setItem(KEYS[name],JSON.stringify(defaults[name]()));}}finally{hydrating=false;}
- if(JSON.parse(storage.getItem('mf_notification_pending_intents')||'[]').length){dirty.add('notifications');storage.setItem('mf_integrated_pending',JSON.stringify([...dirty]));}ready=true;window.MF_RELEASE_LOCKED=receipt?.test_mode===true&&receipt.phase!=='testing';identityHeader();$('application').hidden=false;$('access').hidden=true;activity=Date.now();if(!window.MF_RELEASE_LOCKED)reconcileNotifications();render();await queueSync();void nativeReminderRefresh();window.dispatchEvent(new Event('mf:auth-ready'));
+ if(JSON.parse(storage.getItem('mf_notification_pending_intents')||'[]').length){dirty.add('notifications');storage.setItem('mf_integrated_pending',JSON.stringify([...dirty]));}ready=true;window.MF_RELEASE_LOCKED=receipt?.test_mode===true&&receipt.phase!=='testing';identityHeader();$('application').hidden=false;$('access').hidden=true;activity=Date.now();if(!window.MF_RELEASE_LOCKED)reconcileNotifications();render();void queueSync();void nativeReminderRefresh();window.dispatchEvent(new Event('mf:auth-ready'));
 }
 function confirmLoginSecondFactor({verify,recover}){
  return new Promise((resolve,reject)=>{
@@ -825,13 +850,13 @@ function confirmLoginSecondFactor({verify,recover}){
  });
 }
 async function enterWithCurrentPassword(email,password){
- ready=false;await api.login(email,password,confirmLoginSecondFactor);await clearBiometric();passwordAuthenticated=true;
+ ready=false;if(await recoverTabSession(email,password)){passwordAuthenticated=true;recoveredRows=null;await initialize();return;}await api.login(email,password,confirmLoginSecondFactor,()=>confirmInside('Sesión en otro dispositivo','Si continúas, se cerrará la sesión anterior. Los movimientos que aún estén pendientes seguirán cifrados en ese dispositivo. ¿Cerrar la sesión anterior y continuar?', 'Sesión en otro dispositivo', 'Cerrar y continuar'));await clearBiometric();passwordAuthenticated=true;
  if(vault.unlocked)vault.lock();
  const opened=await openCurrentAccess({api,vault,password,validators,checkBook:state=>E.check(state)});
- recoveredRows=opened.rows||null;await initialize();
+ recoveredRows=opened.rows||null;await initialize();retainTabSession();
  if(opened.recovered){$('connection').textContent='Información compartida recuperada. La copia cifrada anterior se conserva intacta, incluidos posibles cambios no enviados.';}
 }
-$('loginForm').onsubmit=async event=>{event.preventDefault();if(closingSession||authenticating)return;authenticating=true;$('signIn').disabled=true;$('accessStatus').textContent='Abriendo tu información.';const password=$('password').value;try{await enterWithCurrentPassword($('email').value.trim(),password);if(ready&&invitedEmail===session().user.email){invitedEmail=undefined;navigate('setup');}$('accessStatus').textContent='';}catch(e){ready=false;vault.lock();$('application').hidden=true;$('access').hidden=false;$('accessStatus').textContent=e.message;}finally{resetPassword($('password'));$('signIn').disabled=false;authenticating=false;}};
+$('loginForm').onsubmit=async event=>{event.preventDefault();if(closingSession||authenticating)return;authenticating=true;$('signIn').disabled=true;$('accessStatus').textContent='Abriendo tu información.';const password=$('password').value;try{await enterWithCurrentPassword($('email').value.trim(),password);if(ready&&invitedEmail===session().user.email){invitedEmail=undefined;navigate('setup');}$('accessStatus').textContent='';}catch(e){ready=false;vault.lock();$('application').hidden=true;$('access').hidden=false;$('accessStatus').textContent=(e?.message||'No se pudo completar el acceso.')+' Si el problema persiste, recarga la aplicación antes de reintentar.';if(ready===false){$('loginForm').hidden=false;}}finally{resetPassword($('password'));$('signIn').disabled=false;authenticating=false;}};
 $('recover').onclick=async()=>{try{const email=$('email').value.trim();if(!$('email').checkValidity()||!email)throw Error('Indica primero tu correo');await api.recover(email);$('accessStatus').textContent='Si el correo está registrado, recibirás instrucciones de recuperación.';}catch(e){$('accessStatus').textContent=e.message;}};
 function wipeDialogs(){$('userMenu').open=false;nativeMore.open=false;for(const dialog of document.querySelectorAll('dialog'))if(dialog.open)dialog.close();for(const input of document.querySelectorAll('input[type=password], .password-entry input'))resetPassword(input);$('editFields').replaceChildren();}
 async function lock(){if(!ready||locked)return;locked=true;vault.lock();wipeDialogs();$('content').replaceChildren();$('application').hidden=true;resetPassword($('unlockKey'));$('unlockError').textContent='';$('lockDialog').showModal();}
@@ -843,10 +868,11 @@ $('lockSignOut').onclick=signOut;
 window.MF_RELEASE_COMPLETED=async()=>{closingSession=true;$('loginForm').hidden=true;ready=false;locked=false;wipeDialogs();vault.lock();$('content').replaceChildren();$('application').hidden=true;$('access').hidden=false;$('email').value='';$('accessStatus').textContent='Transición completada. Inicia sesión con tu cuenta definitiva. La copia cifrada de pruebas se conservará separada y no se volverá a sincronizar.';try{await api.logout();}catch{}finally{closingSession=false;$('loginForm').hidden=false;}window.dispatchEvent(new Event('mf:auth-closed'));};
 for(const name of ['pointerdown','keydown','touchstart'])window.addEventListener(name,()=>activity=Date.now(),{passive:true});
 setInterval(()=>{if(ready&&!locked&&Date.now()-activity>(read('preferences').idleMinutes||15)*60000)void lock();},15000);
-async function refreshShared(){if(!ready||locked||refreshingShared||busy||$('editDialog').open||window.MF_RELEASE_LOCKED||navigator.onLine===false)return;refreshingShared=true;try{await api.verifySession();await recoverRestoredCatalog();await queueSync();if(dirty.size)return;hydrating=true;await bookSync.pull({replaceLocal:true});for(const name of Object.keys(KEYS))await moduleSync.pull(name,{replaceLocal:true});reconcileNotifications();render();void nativeReminderRefresh();}catch(e){$('connection').textContent='Se conserva la información local. '+e.message;if(e.name==='BookSyncConflict'||e.name==='SyncConflict')$('connection').append(button('Conservar copia y recuperar información compartida',resolveConflict,'secondary'));}finally{hydrating=false;refreshingShared=false;}}
+async function refreshShared(){if(!ready||locked||refreshingShared||busy||$('editDialog').open||window.MF_RELEASE_LOCKED||navigator.onLine===false)return;refreshingShared=true;try{await api.verifySession();await recoverRestoredCatalog();await queueSync().catch(()=>{});hydrating=true;if(!dirty.has('book'))await bookSync.pull({replaceLocal:true});for(const name of Object.keys(KEYS))if(!dirty.has(name))await moduleSync.pull(name,{replaceLocal:true});reconcileNotifications();render();void nativeReminderRefresh();}catch(e){$('connection').textContent='Se conserva la información local. '+e.message;if(e.name==='BookSyncConflict'||e.name==='SyncConflict')$('connection').append(button('Conservar copia y recuperar información compartida',resolveConflict,'secondary'));}finally{hydrating=false;refreshingShared=false;}}
 async function resolveConflict(){if(!confirm('Se descargará una copia cifrada de los cambios locales antes de recuperar la información compartida. Los cambios locales pendientes no se enviarán automáticamente. ¿Continuar?'))return;await backup();hydrating=true;try{await bookSync.pull({replaceLocal:true});dirty.delete('book');for(const name of Object.keys(KEYS)){await moduleSync.pull(name,{replaceLocal:true});dirty.delete(name);}storage.setItem('mf_integrated_pending',JSON.stringify([...dirty]));render();$('connection').textContent='Información compartida recuperada; la copia local previa se conserva.';}finally{hydrating=false;}}
 window.addEventListener('online',()=>void refreshShared());window.addEventListener('offline',()=>{$('connection').textContent='Sin conexión. Los cambios se conservan cifrados y pendientes de envío.';});document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshShared();});setInterval(()=>{if(!document.hidden)void refreshShared();},60000);
-window.addEventListener('pagehide',()=>{if(window.MF_BIO&&(bioEnabled||nativeStateEnabled))return;void api.logout().catch(()=>{});window.dispatchEvent(new Event('mf:auth-closed'));});
+window.addEventListener('pagehide',()=>{vault.lock();});
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 const nativePending=new Map();let nativeRegisteredEpoch=null,nativeRegistering=null,nativeStateEnabled=false,nativeRouting=false;
 window.MF_DEVICE_REQUEST=(type,extra)=>nativeRequest(type,extra);function nativeRequest(type,extra={}){if(!window.MF_NATIVE)return Promise.reject(Error('Esta opción requiere Android'));return new Promise((resolve,reject)=>{const id=uid(),timer=setTimeout(()=>{nativePending.delete(id);reject(Error('Android no respondió. Puedes seguir usando los avisos internos.'));},type==='downloadFinish'?180000:20000);nativePending.set(id,{resolve,reject,timer});MF_NATIVE.postMessage(JSON.stringify({id,type,...extra}));});}
 function renderOperationalStatus(target){const info=JSON.parse(storage.getItem('mf_operational_evidence')||'{}'),prefs=read('preferences'),next=MF_STATUS.next(prefs.backupSettings);target.append(el('p','Conexión: '+(navigator.onLine===false?'Sin red':'Red disponible; no equivale a sincronización confirmada')),el('p','Última sincronización confirmada: '+(storage.getItem('mf_last_confirmed_sync')||'Sin evidencia en este dispositivo')),el('p','Módulos con cambios pendientes: '+dirty.size),el('p','Acciones de avisos pendientes: '+(JSON.parse(storage.getItem('mf_notification_pending_intents')||'[]').length)),el('p','Último respaldo remoto exitoso: '+(info.backupSuccess?.at||'Sin verificar')),el('p','Ventana de respaldo programada: '+(next||'Sin determinar')+'; no confirma su ejecución'),el('p','Versión instalada: 2.7.6 · Publicada verificada: '+(info.publishedVersion||'Sin consultar')),el('p','Último fallo de respaldo comprobado: '+(info.backupFailure?.at||'Sin evidencia de fallo')),button('Actualizar evidencia de respaldo y versión',async()=>{await MF_STATUS.check(storage);render();}),button('Consultar ayuda de sincronización',()=>MF_HELP.contextual('',{topicId:'estado'}),'secondary'));}

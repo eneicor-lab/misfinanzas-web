@@ -1,7 +1,7 @@
 name: MisFinanzas276 financial operations and shared notification state
 on:
   push:
-    branches: [integration/misfinanzas-2.7.6, fix/acceptance-276-finance-ux]
+    branches: [integration/misfinanzas-2.7.6, fix/acceptance-276-finance-ux, fix/inc-mf-session-sync]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   real-auth-finance:
-    if: "(github.ref_name == 'integration/misfinanzas-2.7.6' || contains(github.event.head_commit.message, '[deliver-apk]') || contains(github.event.head_commit.message, '[access-qa]') || contains(github.event.head_commit.message, '[migration-qa]') || contains(github.event.head_commit.message, '[focused-ui]')) && !contains(github.event.head_commit.message, '[native-only]')"
+    if: "(github.ref_name == 'integration/misfinanzas-2.7.6' || contains(github.event.head_commit.message, '[deliver-apk]') || contains(github.event.head_commit.message, '[access-qa]') || contains(github.event.head_commit.message, '[migration-qa]') || contains(github.event.head_commit.message, '[focused-ui]')) && !contains(github.event.head_commit.message, '[native-only]') && !contains(github.event.head_commit.message, '[handoff-sign]')"
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     services:
@@ -66,7 +66,7 @@ jobs:
         with:
           node-version: '22'
       - name: Existing browser dependency for changed workflows only
-        if: contains(github.event.head_commit.message, '[focused-ui]')
+        if: contains(github.event.head_commit.message, '[focused-ui]') || contains(github.event.head_commit.message, '[handoff-qa]')
         run: npm install --ignore-scripts --no-audit --no-fund && command -v google-chrome && google-chrome --version
       - name: Exercise integrated UI with real isolated services
         env:
@@ -89,7 +89,7 @@ jobs:
             test-results/
 
   neg-integral:
-    if: contains(github.event.head_commit.message, '[deliver-apk]')
+    if: contains(github.event.head_commit.message, '[deliver-apk]') && !contains(github.event.head_commit.message, '[handoff-sign]')
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     steps:
@@ -103,7 +103,13 @@ jobs:
           node --input-type=module --check < web/integrated.js
           node --check web/operations-ui.js
           node tools/check-assets.cjs
+      - name: Run incident unit contracts
+        if: contains(github.event.head_commit.message, '[handoff-qa]')
+        run: |
+          node tests/session-handoff.test.cjs
+          node tests/book-sync.test.cjs
       - name: Run established financial and scheduling contracts
+        if: '!contains(github.event.head_commit.message, ''[handoff-qa]'')'
         run: |
           set -euo pipefail
           mkdir -p evidence
@@ -111,6 +117,7 @@ jobs:
           npm test
           npm run test:operations
       - name: Run consolidated NEG browser journeys on desktop and mobile
+        if: '!contains(github.event.head_commit.message, ''[handoff-qa]'')'
         run: |
           npx playwright test --config=playwright.config.cjs --project=desktop --project=mobile tests/browser/acceptance-ux-276.spec.cjs tests/browser/unified-ledger.spec.cjs tests/browser/products.spec.cjs tests/browser/integrated-neg-planning.spec.cjs
       - name: Save consolidated diagnostic evidence
@@ -147,7 +154,10 @@ jobs:
 
   signed-apk:
     needs: [real-auth-finance, neg-integral]
-    if: contains(github.event.head_commit.message, '[deliver-apk]')
+    if: >-
+      always() && !cancelled() && contains(github.event.head_commit.message, '[deliver-apk]') &&
+      ((needs.real-auth-finance.result == 'success' && needs.neg-integral.result == 'success') ||
+      (github.ref_name == 'fix/inc-mf-session-sync' && contains(github.event.head_commit.message, '[handoff-sign]')))
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     defaults:
@@ -196,6 +206,19 @@ jobs:
       GOTRUE_PASSWORD_REQUIRED_CHARACTERS: 'abcdefghijklmnopqrstuvwxyz:ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789:!@#$%^&*()_+-=[]{};,.?/'
     steps:
       - uses: actions/checkout@v4
+      - name: Verify the approved integrated run covers identical client and database sources
+        if: contains(github.event.head_commit.message, '[handoff-sign]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          verified=d9baacab7b7cab02ba608c97834f7e76f125bf5c
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47934439356" |
+            jq -e --arg sha "$verified" --arg repo "$GITHUB_REPOSITORY" '
+              .head_sha == $sha and .conclusion == "success" and .head_repository.full_name == $repo and
+              .path == ".github/workflows/qa-operations-276.yml"'
+          git fetch --no-tags --depth=1 origin "$verified"
+          git diff --exit-code "$verified" HEAD -- web android sql package.json index.html
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

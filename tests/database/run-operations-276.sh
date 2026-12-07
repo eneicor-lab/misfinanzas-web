@@ -110,6 +110,16 @@ SQL
   exit 0
  fi
  pg -d postgres -f /sql/CONSOLIDATED_023_055_WITH_ADMIN_CANDIDATE.sql
+ if [[ "$MF_COMMIT_MESSAGE" == *"[handoff-qa]"* ]]; then
+  pg -d postgres -f /sql/056_candidate_single_active_session.sql
+  pg -d postgres -c 'INSERT INTO mf_next.revoked_session(owner_id,session_id) SELECT s.user_id,s.id FROM auth.sessions s JOIN mf_next.app_owner a ON a.owner_id=s.user_id ON CONFLICT DO NOTHING'
+  node tests/seed-catalog-fixture-274.cjs
+  docker cp "$RUNNER_TEMP/catalog-fixture.sql" "$MF_QA_CONTAINER:/catalog-fixture.sql"
+  pg -d postgres -f /catalog-fixture.sql
+  pg -d postgres -c "NOTIFY pgrst, 'reload schema'"
+  npx playwright test --config=playwright.config.cjs --project=desktop tests/browser/session-handoff-real.spec.cjs
+  exit 0
+ fi
  pg -d postgres <<'SQL'
 DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='mf_next' AND table_name='app_owner' AND column_name='slot') THEN RAISE EXCEPTION 'Single owner restriction remains'; END IF;

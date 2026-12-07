@@ -75,6 +75,19 @@ export class Vault{
  }
  async deviceGrant(owner){if(!this.#device)throw Error('Biometría solo disponible en Android');this.#opened();await this.bindOwner(owner);return {owner,salt:this.#meta.salt,key:b64(this.#key)};}
  async unlockDevice(grant,owner){if(!this.#device||this.unlocked||grant?.owner!==owner)throw Error('Se requiere sesión verificada del titular');const epoch=++this.#epoch;try{await this.#lease();const meta=JSON.parse(this.#native.getItem(KEY)||'null'),hash=b64(new Uint8Array(await this.#crypto.subtle.digest('SHA-256',encoder.encode(owner))));if(epoch!==this.#epoch||!meta||meta.owner!==hash||meta.salt!==grant.salt)throw Error('Autentícate con tu contraseña vigente');const key=bytes(grant.key);if(key.length!==32)throw Error('Credencial de dispositivo inválida');this.#key=key;this.#meta=meta;this.#decode(meta);return true;}catch(e){this.lock();throw e;}}
+ sealTabSession(grant){
+  this.#opened();
+  const nonce=this.#crypto.getRandomValues(new Uint8Array(12));
+  const data=encoder.encode(JSON.stringify(grant));
+  try{return JSON.stringify({nonce:b64(nonce),ciphertext:b64(gcm(this.#key,nonce,encoder.encode('MisFinanzas tab session v1')).encrypt(data))});}
+  finally{data.fill(0);}
+ }
+ openTabSession(sealed){
+  this.#opened();
+  const {nonce,ciphertext}=JSON.parse(sealed);
+  const data=gcm(this.#key,bytes(nonce),encoder.encode('MisFinanzas tab session v1')).decrypt(bytes(ciphertext));
+  try{return JSON.parse(decoder.decode(data));}finally{data.fill(0);}
+ }
  lock(){this.#epoch++;if(this.#key)this.#key.fill(0);this.#key=null;this.#meta=null;if(this.#release)this.#release();this.#release=null;}
  keys(){const {data}=this.#read();const keys=Object.keys(data.values);for(let i=0;i<this.#native.length;i++){const k=this.#native.key(i);if(k!==KEY&&!protectedKey(k))keys.push(k);}return keys;}
  get(k){this.#opened();if(k===KEY)throw Error('La copia cifrada se exporta desde la pantalla de acceso');if(!protectedKey(k))return this.#native.getItem(k);const {data}=this.#read();if(this.#native.getItem(k)!==null)throw Error('Otra versión está escribiendo sin cifrar; cierra esa pestaña y conserva el respaldo');return data.values[k]??null;}

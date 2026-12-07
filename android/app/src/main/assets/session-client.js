@@ -10,11 +10,23 @@
   async function raw(path,{method='GET',body,token,headers={}}={}){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
    try{const response=await request(base+path,{method,headers:{apikey:key,...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{}),...headers},body:body?JSON.stringify(body):undefined,signal:controller.signal,credentials:'omit',cache:'no-store',redirect:'error'});
-    const data=await response.json().catch(()=>null);if(!response.ok){const e=Error(path.includes('/auth/v1/token')?'No se pudo iniciar sesión. Revisa tus credenciales y la confirmación del correo.':data?.message||data?.error_description||'No se completó la solicitud');e.status=response.status;e.code=data?.code;throw e;}return data;
+    const data=await response.json().catch(()=>null);if(!response.ok){const messages={
+      invalid_credentials:'El correo o la contraseña no coinciden. Revisa ambos o elige Recuperar acceso.',
+      email_not_confirmed:'El correo no está confirmado. Abre el enlace de confirmación antes de ingresar.',
+      user_banned:'El acceso de esta cuenta está suspendido. Contacta al administrador de MisFinanzas.',
+      over_request_rate_limit:'Hubo demasiados intentos. Espera un momento antes de reintentar.'
+     };
+     const e=Error(path.includes('/auth/v1/token')
+      ? messages[data?.code]||(response.status>=500?'El servicio de autenticación no está disponible. Intenta de nuevo en unos minutos.':'No se pudo verificar el acceso. Revisa los datos o elige Recuperar acceso.')
+      : data?.message||data?.error_description||'No se completó la solicitud. Intenta de nuevo.');e.status=response.status;e.code=data?.code;throw e;}return data;
+   }catch(error){
+    if(error.name==='AbortError')throw Error('El servidor tardó demasiado. Comprueba tu conexión y vuelve a intentar.');
+    if(error instanceof TypeError)throw Error('No se pudo conectar con MisFinanzas. Comprueba tu conexión y vuelve a intentar.');
+    throw error;
    }finally{clearTimeout(timer);}
   }
   function accept(d){if(!d?.access_token||!d.user?.id||!d.user.email_confirmed_at)throw Error('Se requiere una cuenta con correo verificado');return {access:d.access_token,refresh:d.refresh_token,user:d.user,expires:Date.now()+Math.max(0,Number(d.expires_in||3600))*1000};}
-  async function login(email,password,confirmSecondFactor){
+  async function login(email,password,confirmSecondFactor,confirmSessionChange){
    const started=++epoch;current=null;
    const data=await raw('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
    if(epoch!==started)throw Error('Acceso descartado: la sesión cambió');
@@ -35,12 +47,32 @@
       recover:proof=>startEmergencyRecovery(proof,started),
      });
     }
+    await claimSession(confirmSessionChange);
     await verifySession();
    }catch(error){
     if(epoch===started)await logout().catch(()=>{});
     throw error;
    }
    onReady(session());return session();
+  }
+  async function claimSession(confirmChange){
+   const started=epoch,token=await access();
+   const claim=previous=>raw('/rest/v1/rpc/claim_application_session',{method:'POST',
+    headers:profile,token,body:{p_expected:previous}});
+   let result;
+   try{result=await claim(null);}
+   catch(error){
+    // During rollout the previous database may not expose the new RPC yet.
+    if(error.status===404&&['PGRST202','42883'].includes(error.code))return;
+    throw error;
+   }
+   if(epoch!==started)throw Error('La sesión cambió');
+   if(result?.status==='occupied'){
+    if(!confirmChange||!await confirmChange())throw Error('Ingreso cancelado. La sesión anterior sigue activa.');
+    if(epoch!==started)throw Error('La sesión cambió');
+    result=await claim(result.previous);
+   }
+   if(epoch!==started||result?.status!=='active')throw Error('La sesión anterior cambió. Inicia sesión de nuevo.');
   }
   async function startEmergencyRecovery(code,started){
    if(!/^[0-9a-f]{64}$/.test(code)||epoch!==started)throw Error('Revisa el código de recuperación');
@@ -68,8 +100,17 @@
   async function authorized(path,options={}){const started=epoch,token=await access();if(path!=='/rest/v1/rpc/current_access_active'){const active=await raw('/rest/v1/rpc/current_access_active',{headers:profile,token});if(started!==epoch)throw Error('La sesión cambió');if(active!==true){current=null;epoch++;onClose();throw Object.assign(Error('Acceso no autorizado o suspendido'),{status:403});}}const data=await raw(path,{...options,token});if(started!==epoch)throw Error('Respuesta descartada: la sesión cambió');return data;}
   async function logout(){const old=current;current=null;epoch++;onClose();if(old?.access)await raw('/auth/v1/logout?scope=local',{method:'POST',token:old.access});}
   async function verifySession(){try{const user=await authorized('/auth/v1/user');if(!user?.email_confirmed_at||user.id!==current?.user.id)throw Object.assign(Error('La sesión ya no corresponde al titular'),{status:401});if(await authorized('/rest/v1/rpc/current_access_active',{headers:profile})!==true)throw Object.assign(Error('Acceso no autorizado o suspendido'),{status:403});return session();}catch(error){if([401,403,404].includes(error.status)){current=null;epoch++;onClose();}throw error;}}
-  function biometricGrant(){if(!current?.refresh||!current.user.updated_at)throw Error('Inicia sesión con contraseña antes de activar la huella');return {refresh:current.refresh,stamp:current.user.updated_at,owner:base+':'+current.user.id};}
-  async function resumeBiometric(grant){const started=++epoch;current=null;const data=await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:grant.refresh}}),next=accept(data);if(started!==epoch)throw Error('La sesión cambió');if(!grant.owner||base+':'+next.user.id!==grant.owner||!grant.stamp||next.user.updated_at!==grant.stamp){await raw('/auth/v1/logout?scope=local',{method:'POST',token:next.access}).catch(()=>{});throw Error('El acceso con huella requiere tu contraseña vigente');}current=next;try{await verifySession();}catch(e){current=null;epoch++;throw e;}onReady(session());return session();}
+  function biometricGrant(){if(!current?.refresh||!current.user.updated_at)throw Error('Inicia sesión con contraseña antes de activar la huella');return {refresh:current.refresh,stamp:current.user.updated_at,email:current.user.email,owner:base+':'+current.user.id};}
+  async function resumeBiometric(grant){const started=++epoch;current=null;const data=await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:grant.refresh}}),next=accept(data);if(started!==epoch)throw Error('La sesión cambió');if(!grant.owner||base+':'+next.user.id!==grant.owner||!grant.stamp||next.user.updated_at!==grant.stamp){await raw('/auth/v1/logout?scope=local',{method:'POST',token:next.access}).catch(()=>{});throw Error('El acceso con huella requiere tu contraseña vigente');}current=next;try{await claimSession();await verifySession();}catch(e){current=null;epoch++;throw e;}onReady(session());return session();}
+  async function resumeTab(grant){
+   const started=++epoch;current=null;
+   const data=await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:grant.refresh}});
+   const next=accept(data);
+   if(started!==epoch||base+':'+next.user.id!==grant.owner)throw Error('La sesión guardada no corresponde al titular');
+   current=next;
+   try{await claimSession();return await verifySession();}
+   catch(error){if(epoch===started){current=null;epoch++;onClose();}throw error;}
+  }
   const allowed=new Set(['book','catalogs','planning','reminders','preferences','notifications']);
   async function get(name){if(!allowed.has(name))throw Error('Módulo inválido');const rows=await authorized('/rest/v1/rpc/get_module_state?p_module='+encodeURIComponent(name),{headers:profile});if(!Array.isArray(rows)||rows.length>1)throw Error('Respuesta inválida');return rows[0]||null;}
   const contract=()=>authorized('/rest/v1/rpc/book_sync_contract',{headers:profile});
@@ -142,7 +183,7 @@
    adminSetTestActive:active=>authorized('/rest/v1/rpc/admin_set_test_active',{
     method:'POST',headers:profile,body:{p_active:active}
    }),
-   personalSessionInventory:()=>authorized('/rest/v1/rpc/personal_session_inventory',{headers:profile}),labelCurrentSession:(label,platform)=>authorized('/rest/v1/rpc/label_current_session',{method:'POST',headers:profile,body:{p_label:label,p_platform:platform}}),revokePersonalSession:sessionId=>authorized('/rest/v1/rpc/revoke_personal_session',{method:'POST',headers:profile,body:{p_session:sessionId}}),personalBackupStatus:()=>authorized('/rest/v1/rpc/personal_backup_status',{headers:profile}),privateAccessActive:()=>authorized('/rest/v1/rpc/current_access_active',{headers:profile}),recordPersonalActivity:()=>authorized('/rest/v1/rpc/record_personal_activity',{method:'POST',headers:profile,body:{}}),getPersonalOnboarding:()=>authorized('/rest/v1/rpc/get_personal_onboarding',{headers:profile}),savePersonalOnboarding:(revision,steps,finish=false)=>authorized('/rest/v1/rpc/save_personal_onboarding',{method:'POST',headers:profile,body:{p_revision:revision,p_steps:steps,p_finish:finish}}),isPlatformAdmin:()=>authorized('/rest/v1/rpc/is_platform_admin',{headers:profile}),adminAccessStatus:(owner,active)=>authorized('/rest/v1/rpc/admin_access_status',{method:'POST',headers:profile,body:{p_owner:owner,p_active:active}}),nativeNotificationRegister:(device,token,enabled)=>authorized('/rest/v1/rpc/native_notification_register',{method:'POST',headers:profile,body:{p_device:device,p_token:token,p_enabled:enabled}}),operationsContract:()=>authorized('/rest/v1/rpc/operations_contract',{headers:profile}),session,login,biometricGrant,resumeBiometric,logout,verifySession,updateProfile,get,put,contract,release,releaseStatus,registerFinal,verifyFinal,revokeFinal,recoverPassword,recover:email=>raw('/auth/v1/recover?redirect_to='+encodeURIComponent(recoveryRedirect()),{method:'POST',body:{email}}),ensureOwner:async()=>session()});
+   personalSessionInventory:()=>authorized('/rest/v1/rpc/personal_session_inventory',{headers:profile}),labelCurrentSession:(label,platform)=>authorized('/rest/v1/rpc/label_current_session',{method:'POST',headers:profile,body:{p_label:label,p_platform:platform}}),revokePersonalSession:sessionId=>authorized('/rest/v1/rpc/revoke_personal_session',{method:'POST',headers:profile,body:{p_session:sessionId}}),personalBackupStatus:()=>authorized('/rest/v1/rpc/personal_backup_status',{headers:profile}),privateAccessActive:()=>authorized('/rest/v1/rpc/current_access_active',{headers:profile}),recordPersonalActivity:()=>authorized('/rest/v1/rpc/record_personal_activity',{method:'POST',headers:profile,body:{}}),getPersonalOnboarding:()=>authorized('/rest/v1/rpc/get_personal_onboarding',{headers:profile}),savePersonalOnboarding:(revision,steps,finish=false)=>authorized('/rest/v1/rpc/save_personal_onboarding',{method:'POST',headers:profile,body:{p_revision:revision,p_steps:steps,p_finish:finish}}),isPlatformAdmin:()=>authorized('/rest/v1/rpc/is_platform_admin',{headers:profile}),adminAccessStatus:(owner,active)=>authorized('/rest/v1/rpc/admin_access_status',{method:'POST',headers:profile,body:{p_owner:owner,p_active:active}}),nativeNotificationRegister:(device,token,enabled)=>authorized('/rest/v1/rpc/native_notification_register',{method:'POST',headers:profile,body:{p_device:device,p_token:token,p_enabled:enabled}}),operationsContract:()=>authorized('/rest/v1/rpc/operations_contract',{headers:profile}),session,login,biometricGrant,resumeBiometric,resumeTab,logout,verifySession,updateProfile,get,put,contract,release,releaseStatus,registerFinal,verifyFinal,revokeFinal,recoverPassword,recover:email=>raw('/auth/v1/recover?redirect_to='+encodeURIComponent(recoveryRedirect()),{method:'POST',body:{email}}),ensureOwner:async()=>session()});
  }
  const api={create};root.MF_SESSION_CLIENT=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

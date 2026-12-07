@@ -8,8 +8,8 @@ assert apk.is_file(),'New signed APK missing'
 package='co.misfinanzas.dev'
 previous=Path(os.environ.get('RUNNER_TEMP','/tmp'))/'MisFinanzas-2.7.5-signed.apk'
 subprocess.run(['curl','--fail','--location','--silent','--show-error','--retry','2','--output',str(previous),
-    'https://github.com/eneicor-lab/misfinanzas-web/releases/download/v2.7.5/MisFinanzas-2.7.5-signed.apk'],check=True)
-assert hashlib.sha256(previous.read_bytes()).hexdigest()=='6c7eff122b06622c6138c167f3d5ef9dabed456d32c0fd53250769dc88791f4f'
+    os.environ.get('MF_PREVIOUS_APK_URL','https://github.com/eneicor-lab/misfinanzas-web/releases/download/v2.7.5/MisFinanzas-2.7.5-signed.apk')],check=True)
+assert hashlib.sha256(previous.read_bytes()).hexdigest()==os.environ.get('MF_PREVIOUS_APK_SHA256','6c7eff122b06622c6138c167f3d5ef9dabed456d32c0fd53250769dc88791f4f')
 def identity():
     output=adb('shell','dumpsys','package',package)
     return tuple(line.strip() for line in output.splitlines() if line.strip().startswith(('dataDir=','firstInstallTime=')))
