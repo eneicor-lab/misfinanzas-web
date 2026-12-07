@@ -59,3 +59,5 @@ jobs:
           set -euo pipefail
           umask 077
           python3 tools/backup_auth_protected.py
+
+# One-time authorized archival after titular confirmed SQL 013 installation.
