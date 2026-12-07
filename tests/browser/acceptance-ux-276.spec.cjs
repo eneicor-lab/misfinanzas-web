@@ -108,6 +108,28 @@ test('Acceptance: internal hide dialog, beneficiary classification, TC in expens
  await expect(page.locator('dialog.mf-inline-confirm')).toBeVisible();
  await page.locator('dialog.mf-inline-confirm').getByRole('button',{name:'Cancelar'}).click();
  await expect(page.locator('dialog.mf-inline-confirm')).toHaveCount(0);
+ const capture=async name=>{
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.screenshot({path:'evidence/modulo-'+name+'-'+test.info().project.name+'.png',fullPage:true});
+ };
+ await capture('cuentas');
+ for(const [view,label,slug] of [
+  ['Tarjetas y préstamos','Tarjetas y préstamos','creditos'],
+  ['Obligaciones y suscripciones',mobile?'Obligaciones y suscripciones':'Obligaciones','obligaciones'],
+  ['Beneficiarios','Beneficiarios','beneficiarios'],
+  ['Categorías','Categorías','categorias'],
+  ['Indicadores',mobile?'Indicadores y gráficos':'Indicadores','indicadores'],
+ ]){
+  await navigate(view,label);
+  await capture(slug);
+ }
+ await page.locator('#navigation').getByRole('button',{name:'Movimientos',exact:true}).click();
+ await capture('movimientos');
+ await page.locator('#navigation').getByRole('button',{name:'Planes',exact:true}).click();
+ await capture('planes');
+ await page.locator('#userIdentity').click();
+ await page.locator('#userMenu').getByRole('button',{name:'Notificaciones',exact:true}).click();
+ await capture('notificaciones');
 });
 
 test('Suspended identity cannot open financial application',async({page})=>{
