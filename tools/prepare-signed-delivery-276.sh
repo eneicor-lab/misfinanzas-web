@@ -16,7 +16,7 @@ gh api "repos/$repo/actions/runs/$build_run" |
   jq -e --arg sha "$source_sha" --arg repo "$repo" --argjson current "$in_current_run" '
     (.conclusion == "success" or ($current and .status == "in_progress")) and
     .head_sha == $sha and
-    (.head_branch == "integration/misfinanzas-2.7.6" or .head_branch == "fix/acceptance-276-finance-ux") and
+    (.head_branch == "integration/misfinanzas-2.7.6" or .head_branch == "fix/acceptance-276-finance-ux" or .head_branch == "fix/inc-mf-session-sync") and
     .path == ".github/workflows/qa-operations-276.yml" and
     .head_repository.full_name == $repo
   ' >/dev/null
