@@ -48,10 +48,15 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$UPGRADE_RUN" ]]; then
-            for candidate in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/qa-operations-276.yml/runs?branch=integration/misfinanzas-2.7.6&status=success&per_page=25" --jq '.workflow_runs[].id'); do
-              if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate/artifacts" --jq '.artifacts[].name' | grep -Fxq upgrade-proof-276; then
-                UPGRADE_RUN="$candidate"
-                break
+            for candidate in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/qa-operations-276.yml/runs?branch=fix/acceptance-276-finance-ux&status=success&per_page=25" --jq '.workflow_runs[].id'); do
+              candidate_sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate" --jq '.head_sha')"
+              [[ "$candidate_sha" =~ ^[a-f0-9]{40}$ ]] || continue
+              if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate/artifacts" --jq '.artifacts[] | select(.expired == false) | .name' | grep -Fxq upgrade-proof-276; then
+                git fetch --no-tags --depth=1 origin "$candidate_sha"
+                if git diff --quiet "$candidate_sha" HEAD -- web android package.json index.html; then
+                  UPGRADE_RUN="$candidate"
+                  break
+                fi
               fi
             done
           fi
@@ -59,7 +64,7 @@ jobs:
           source_sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$UPGRADE_RUN" |
             jq -er --arg repo "$GITHUB_REPOSITORY" '
               select(.conclusion == "success" and .head_repository.full_name == $repo and
-                .head_branch == "integration/misfinanzas-2.7.6" and
+                .head_branch == "fix/acceptance-276-finance-ux" and
                 (.path == ".github/workflows/qa-signed-upgrade-276.yml" or
                  .path == ".github/workflows/qa-operations-276.yml")) | .head_sha')"
           proof="$RUNNER_TEMP/upgrade-proof"
@@ -80,9 +85,10 @@ jobs:
 
           Actualiza sobre la instalación anterior con la firma original. Consulta la guía de aceptación en el repositorio para la prueba física.
           NOTES
-          if ! gh release view v2.7.6 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create v2.7.6 "$apk" SHA256SUMS.txt COMMIT.txt SIGNATURE.txt ANDROID_ENTRY_QA.txt UPGRADE.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MisFinanzas 2.7.6 — Web y Android' --notes-file RELEASE_NOTES.md
+          tag="v2.7.6-acceptance-${source_sha:0:12}"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --prerelease "$apk" SHA256SUMS.txt COMMIT.txt SIGNATURE.txt ANDROID_ENTRY_QA.txt UPGRADE.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'MisFinanzas 2.7.6 — Web y Android' --notes-file RELEASE_NOTES.md
           fi
           mkdir downloaded
-          gh release download v2.7.6 --repo "$GITHUB_REPOSITORY" --pattern "$apk" --dir downloaded
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$apk" --dir downloaded
           cmp "$apk" "downloaded/$apk"

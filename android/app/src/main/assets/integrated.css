@@ -103,12 +103,18 @@ header .build-version::before { content: "v"; }
 .native-app .mobile-more-chevron { color:#7790a5;font-size:1.3rem; }
 
 /* Approved Android header: one compact blue title bar, not a desktop brand header plus page title. */
-.native-app #application > header { min-height:56px;height:56px;justify-content:flex-end;padding:0 .7rem; }
+.android-titlebar { display:none; }
+.native-app #application > header { min-height:56px;height:56px;justify-content:space-between;padding:0 .7rem; }
+.native-app .android-titlebar { display:flex;align-items:center;gap:.5rem;min-width:0; }
+.native-app #androidTitle { font-size:1.05rem;font-weight:700;line-height:1.2;overflow-wrap:anywhere; }
+.native-app #androidMenu { min-width:40px;background:transparent;color:white;padding:.3rem; }
 .native-app #application > header .identity { display:none; }
-.native-app #pageTitle { position:fixed;z-index:12;top:0;left:0;display:flex;align-items:center;height:56px;max-width:calc(100vw - 72px);margin:0;padding:0 1rem;color:white;font-size:1.05rem;line-height:1.2;pointer-events:none; }
+.native-app #pageTitle { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0;padding:0; }
 .native-app #application > header #userIdentity {font-size:0;min-width:44px;display:flex;justify-content:center;align-items:center;padding:.25rem;}
 .native-app #application > header #userIdentity .user-avatar {display:none;}
 .native-app #application > header #userIdentity::after {content:'⋮';font-size:1.65rem;color:white;line-height:1; }
+.native-app #application > header[data-screen='home'] #userIdentity .user-avatar {display:grid;}
+.native-app #application > header[data-screen='home'] #userIdentity::after {display:none;}
 .native-app #connection {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;}
 .native-app main.workspace {padding-top:.7rem;}
 .native-app .module-help {float:none;font-size:.77rem;padding:.35rem .6rem;min-height:32px;margin-bottom:.4rem;}
@@ -194,3 +200,74 @@ html:not(.native-app) #navigation button[aria-current=page] svg{color:inherit;}
  html:not(.native-app) .dashboard-metrics .metric h2{font-size:.85rem;overflow-wrap:normal;word-break:normal;}
  html:not(.native-app) .dashboard-metrics .metric small{font-size:.73rem;line-height:1.2;}
 }
+
+/* Use the original bank symbol next to the visible wordmark in the web header. */
+header .brand-symbol {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  border: 1px solid #1bc4d0;
+  background: #112b49 url("brand-icon.png") no-repeat center 31% / 400%;
+}
+
+.metric-icon svg { width: 1.55rem; height: 1.55rem; vertical-align: middle; }
+.dashboard-goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .55rem; margin: .55rem 0; }
+.dashboard-goal > small, .dashboard-goal > progress { grid-column: 1 / -1; }
+.dashboard-goal > strong { overflow-wrap: anywhere; }
+
+.dialog code, dialog code { overflow-wrap: anywhere; }
+.dashboard-payment { width: 100%; text-align: left; color: inherit; background: transparent; }
+.dashboard-payment > span { min-width: 0; overflow-wrap: anywhere; }
+
+.dashboard-action-tiles { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;align-items:start; }
+.dashboard-action-tiles > button,.dashboard-action-tiles summary { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35rem;min-height:5rem;padding:.45rem;text-align:center;font-size:.84rem;overflow-wrap:anywhere; }
+.dashboard-action-tiles summary::-webkit-details-marker { display:none; }
+.dashboard-action-tiles svg,.dashboard-count-icon svg { width:1.4rem;height:1.4rem;color:#1266a5; }
+.dashboard-action-tiles details { min-width:0; }
+.dashboard-action-tiles details .actions { display:grid;gap:.25rem; }
+.dashboard-count { display:flex;align-items:center;gap:.5rem;text-align:left;min-width:0; }
+.dashboard-count > span:last-child { display:grid;gap:.15rem;overflow-wrap:anywhere; }
+.dashboard-count strong { font-size:1.2rem; }
+.dashboard-count-icon { display:grid;place-items:center;flex:0 0 2rem;height:2rem;background:#e5f2fb;border-radius:.7rem; }
+
+.android-movements { display:grid;gap:.5rem;min-width:0;margin-top:.65rem; }
+.android-movement-filters { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem; }
+.android-movement-filters button { padding:.45rem .15rem;font-size:.72rem;overflow-wrap:anywhere; }
+.android-movement-filters [aria-pressed="true"] { background:#075ba8;color:white; }
+.android-movement-list { background:#fff;border:1px solid var(--line);border-radius:.65rem;overflow:hidden; }
+.android-movement-list h2 { font-size:.8rem;margin:0;padding:.45rem .65rem;background:#eff4f8; }
+.android-movement { display:grid;grid-template-columns:1.85rem minmax(0,1fr) auto;gap:.45rem;align-items:center;padding:.55rem .65rem;border-bottom:1px solid var(--line); }
+.android-movement > span:nth-child(2) { display:grid;gap:.1rem;overflow-wrap:anywhere; }
+.android-movement > strong { white-space:nowrap;font-size:.85rem; }
+.android-movement small { color:#516577; }
+.android-movement-icon { display:grid;place-items:center;height:1.85rem;color:#1365ad;background:#e8f3fd;border-radius:50%; }
+.android-movement-icon svg { width:1.1rem;height:1.1rem; }
+.android-movement-income { color:#08753e; }.android-movement-expense { color:#b12537; }
+.android-movement details { grid-column:2/-1;font-size:.75rem; }
+
+.native-app .android-movements { padding-bottom:3.5rem; }
+.android-movement-add {
+  position:fixed;
+  inset:auto max(1rem,env(safe-area-inset-right)) calc(4.6rem + env(safe-area-inset-bottom)) auto;
+  z-index:10;
+  width:3rem;
+  height:3rem;
+  padding:0;
+  border-radius:50%;
+  font-size:1.5rem;
+}
+
+.android-credit-card { display:grid;gap:.65rem;min-width:0; }
+.android-credit-heading { display:grid;grid-template-columns:2rem minmax(0,1fr);column-gap:.55rem;align-items:center; }
+.android-credit-heading svg { grid-row:span 2;width:1.75rem;height:1.75rem;color:#075ba8; }
+.android-credit-heading h3,.android-credit-card dl { margin:0; }
+.android-credit-heading span { font-size:.82rem;color:#516577; }
+.android-credit-card progress { width:100%;accent-color:#0b9b74; }
+.android-credit-card dl { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem .65rem;font-size:.88rem; }
+.android-credit-card dd { margin:0;text-align:right;font-weight:650; }
+.android-credit-card details { border-top:1px solid var(--line); }
+.android-credit-card summary { display:flex;align-items:center;gap:.55rem;padding:.6rem .1rem;cursor:pointer; }
+.android-credit-card summary::after { content:'›';margin-left:auto; }
+.android-credit-card details[open] summary::after { transform:rotate(90deg); }
+.android-credit-card summary svg { width:1.15rem;height:1.15rem;color:#075ba8; }

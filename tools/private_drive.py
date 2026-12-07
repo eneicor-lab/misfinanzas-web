@@ -34,7 +34,9 @@ class Drive:
         if not expected or hashlib.sha256(data).hexdigest()!=expected:raise RuntimeError('Private encrypted artifact integrity mismatch')
         return data
     def put_new(self,folder,name,data,purpose):
-        if not name.endswith('.gpg'):raise RuntimeError('Only encrypted artifacts may be uploaded')
+        if purpose=='test-reset-v1':
+            if not name.endswith('.mfb') or not data.startswith(b'MFTEST1'):raise RuntimeError('Invalid encrypted test snapshot format')
+        elif not name.endswith('.gpg'):raise RuntimeError('Only encrypted artifacts may be uploaded')
         existing=self.find("trashed=false and '"+folder['id']+"' in parents and name='"+name.replace("'","\\'")+"'")
         if existing:raise RuntimeError('Private artifact exists; overwrite is prohibited')
         digest=hashlib.sha256(data).hexdigest();boundary=uuid.uuid4().hex

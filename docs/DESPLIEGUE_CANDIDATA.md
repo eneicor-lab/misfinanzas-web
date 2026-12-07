@@ -1,0 +1,24 @@
+# Despliegue coordinado de MisFinanzas
+
+Usar la revisión candidata congelada y su evidencia de QA. Verificar en el proyecto de destino qué migraciones ya están aplicadas. La prueba aislada instala las candidatas en orden numérico desde 023 hasta 055. Los archivos históricos 023 y 024 con numeración duplicada pertenecen a la base que reproduce el entorno de QA. No ejecutar de nuevo la base instalada ni los instaladores históricos de titular único.
+
+1. Verificar un respaldo técnico recuperable del esquema, datos y Auth antes del corte. Registrar la revisión publicada y los artefactos que permiten restituir web y Android.
+2. Preparar los servicios de la misma revisión. La función `misfinanzas-invite` usa las credenciales integradas de Supabase únicamente en servidor. Comprobar que la URL HTTPS de retorno incluida en su código está permitida y que el correo de invitación llega a la cuenta sintética autorizada del entorno de validación.
+3. Confirmar el inventario de migraciones aplicadas y preparar una sola ventana coordinada para el sufijo pendiente. La 051 expone la reserva con AAL2 y la aceptación vinculada a la identidad autenticada. La 052 exige AAL2 a quienes ya tienen un factor verificado y se habilita junto con el cliente que solicita ese factor antes de abrir los datos. Comprobar esa compatibilidad también con los clientes Android instalados.
+4. Validar en el entorno de destino, con identidades sintéticas, el alta por invitación, el acceso con TOTP, la lectura y escritura propias, el rechazo cruzado y la revocación. Confirmar que el respaldo personal puede verificarse y recuperarse por su propietario.
+5. Comprobar la coincidencia de los recursos web y Android, la firma original y la actualización sin desinstalar. Publicar la web y la APK de la revisión validada y comprobar ambas descargas. Mantener la versión estable disponible para reversión.
+
+La 053 y la función `misfinanzas-personal-drive` requieren un cliente OAuth de Google con la URL HTTPS de retorno de esa función y el permiso Drive appdata. Configurar `MF_DRIVE_CLIENT_ID`, `MF_DRIVE_CLIENT_SECRET` y `MF_DRIVE_ENCRYPTION_KEY` (32 bytes aleatorios codificados en Base64) solo como secretos de la función. Conservar la clave de cifrado mediante el mecanismo de custodia del proyecto para permitir recuperar las copias.
+
+Programar la acción privada `schedule` de esa función desde el entorno servidor, con autenticación de servicio custodiada y sin publicar el secreto. Evalúa la configuración individual en hora de Bogotá y omite titulares sin cambios pendientes. La recuperación usa la última copia confirmada del titular y exige MFA antes de verificar y descifrar sus bytes. Verificar ambos recorridos con una cuenta Drive de ensayo antes del corte.
+
+Antes de inscribir un segundo propietario en destino, conciliar la consulta de programación del respaldo técnico central. El selector histórico de `tools/backup_schedule.py` presupone una sola fila de propietario. La candidata 047 conserva la identidad original antes de habilitar múltiples propietarios y expone solo su configuración de horario a `mf_backup`. Verificar que el workflow vigente incluye el lector compatible antes de inscribir la segunda identidad. Mantener evidencia del respaldo técnico antes del cambio.
+
+La 055 requiere la función `misfinanzas-emergency-recovery`. Validar con identidad sintética el reemplazo de un factor perdido, la purga de sesiones anteriores, la reanudación y la invalidación del código después de completar la recuperación.
+
+## Intervención de acceso para el ensayo en destino
+
+1. En el proyecto Google Cloud autorizado para MisFinanzas, habilitar Google Drive API y crear un cliente OAuth de tipo aplicación web. En Google Auth Platform, mantener el acceso de ensayo limitado a la cuenta sintética autorizada. Registrar como URI de redirección exacta `https://yjzgpspxvmimduuemxms.supabase.co/functions/v1/misfinanzas-personal-drive` y confirmar que coincide con la base del proyecto de destino.
+2. En el proyecto Supabase correspondiente, configurar los tres secretos de Drive indicados arriba en Edge Functions Secrets. Guardar la clave de cifrado en el mecanismo de custodia autorizado. Informar solamente que los nombres quedaron configurados. No enviar valores por chat.
+3. Confirmar acceso al proyecto Supabase para desplegar las funciones y ejecutar el corte SQL coordinado. Verificar respaldo recuperable, inventario de migraciones y retorno HTTPS antes de aplicar cambios. Mantener deshabilitada cualquier operación histórica de transición.
+4. Tras desplegar, usar una identidad sintética con MFA para conectar Drive, guardar un cambio y verificar que la revisión respaldada coincide. Ejecutar otra vez sin cambios y comprobar que se omite la escritura. Recuperar desde la aplicación un alcance de prueba y comprobar que conserva el historial. Una segunda identidad sintética debe quedar fuera del respaldo de la primera.

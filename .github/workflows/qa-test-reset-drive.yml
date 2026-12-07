@@ -1,0 +1,58 @@
+name: Verify private test archive in Drive
+on:
+  push:
+    branches: [fix/acceptance-276-finance-ux]
+    paths:
+      - .github/workflows/qa-test-reset-drive.yml
+      - tools/test_reset_archive.py
+      - tools/private_drive.py
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: misfinanzas-test-reset-drive-qa
+  cancel-in-progress: false
+jobs:
+  encrypted-readback:
+    if: github.repository == 'eneicor-lab/misfinanzas-web'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'cryptography==50.0.0'
+      - name: Verify encrypted synthetic archive in private QA folder
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          CENTRAL_BACKUP_KEY: ${{ secrets.MF_BACKUP_ENCRYPTION_KEY }}
+          PYTHONPATH: tools
+        run: |
+          python - <<'PY'
+          import hashlib
+          import hmac
+          import os
+          from test_reset_archive import Drive, archive
+
+          class IsolatedDrive(Drive):
+              def private_folder(self, name, purpose):
+                  return super().private_folder('MisFinanzas - QA respaldo de pruebas', 'qa-test-reset-v1')
+
+          secret = os.environ['CENTRAL_BACKUP_KEY']
+          if not secret:
+              raise SystemExit('Existing backup credential is unavailable')
+          key = hmac.new(secret.encode(), b'MisFinanzas synthetic test-reset QA v1', hashlib.sha256).hexdigest()
+          owner = '11111111-1111-4111-8111-111111111111'
+          snapshot = {
+              'format': 'mf-test-module-snapshot-v1',
+              'owner': owner,
+              'dataRevision': 1,
+              'modules': [{'module': 'book', 'revision': 1, 'payload': {'synthetic': True}}]
+          }
+          receipt = archive(snapshot, owner, 1, key, IsolatedDrive())
+          print('PASS: owner-only permissions, encrypted Drive upload, download, hash and exact decryption.')
+          print('Verified encrypted SHA-256:', receipt['sha256'])
+          PY

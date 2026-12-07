@@ -1,0 +1,30 @@
+name: Verify separate official and laboratory identities
+on:
+  push:
+    branches: [fix/acceptance-276-finance-ux]
+    paths:
+      - '.github/workflows/qa-separate-official-lab.yml'
+      - 'tests/database/qa-separate-official-lab.sh'
+      - 'sql/BOOTSTRAP_SEPARATE_OFFICIAL_AND_LAB_CANDIDATE.sql'
+permissions:
+  contents: read
+jobs:
+  identity-cutover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: mf_identity_qa
+          POSTGRES_PASSWORD: synthetic-only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/database/qa-separate-official-lab.sh
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGDATABASE: mf_identity_qa
+          PGPASSWORD: synthetic-only

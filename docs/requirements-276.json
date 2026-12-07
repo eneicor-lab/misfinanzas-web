@@ -376,6 +376,222 @@
       "evidence": [
         "Actions 46551263081: revocación y recuperación de permiso; publicación, retirada y estado persistente en emulador."
       ]
+    },
+    {
+      "id": "MUS-01",
+      "title": "Autorización privada y límite de usuarios",
+      "status": "PENDIENTE",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-02",
+      "title": "Aislamiento servidor, sesiones, caché y colas",
+      "status": "EVIDENCIA_PARCIAL",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 47530762739: rechazo sintético de identidad suspendida y operación en sesión activa; aislamiento real y revocación servidor pendientes."
+      ]
+    },
+    {
+      "id": "MUS-03",
+      "title": "Configuración inicial individual reanudable",
+      "status": "PENDIENTE",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-04",
+      "title": "Drive personal y recuperación individual",
+      "status": "PENDIENTE",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-05",
+      "title": "Programación individual de respaldos y notificaciones",
+      "status": "PENDIENTE",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-06",
+      "title": "Suspensión por inactividad configurable 60/80/90 días",
+      "status": "PENDIENTE",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-07",
+      "title": "Administración separada sin acceso financiero ajeno",
+      "status": "PENDIENTE",
+      "decision": "DEC-MF-001 a 006",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-08",
+      "title": "Respaldo condicionado a revisión de datos; último uso independiente del último cambio",
+      "decision": "DEC-MF-007",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 47532374749 SUCCESS: consulta de estado sintética y rechazo por suspensión; Drive y SQL reales pendientes."
+      ]
+    },
+    {
+      "id": "MUS-09",
+      "title": "Inventario y revocación individual de dispositivos y sesiones",
+      "decision": "DEC-MF-008",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Commit 2598d72; Actions 47532759017 SUCCESS: suite sintética de regresión, no acredita revocación real ni prueba específica de interfaz."
+      ]
+    },
+    {
+      "id": "MUS-10",
+      "title": "MFA, recuperación segura y autorización de nuevos dispositivos",
+      "decision": "DEC-MF-008",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 47759931103: recuperación de emergencia con Auth aislado; código incorrecto y reutilizado rechazados, AAL1 sin acceso y TOTP de reemplazo verificado. Actions 47752865183: autorización persistente y revocación específica de dispositivo. Aviso de dispositivo probado en instalación aislada."
+      ]
+    },
+    {
+      "id": "MUS-11",
+      "title": "Cifrado local y acceso offline limitado ante revocación",
+      "decision": "DEC-MF-008",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 47751444619: instalación aislada de 053. El contrato de servicio se probó con transporte simulado. Pendiente prueba de respaldo y recuperación con Drive real."
+      ]
+    },
+    {
+      "id": "NEG-01",
+      "title": "Cuentas, apertura, saldos, edición, ocultamiento y conciliación",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: cuenta con apertura, asistente y conciliación sin ajuste en entorno Auth aislado. 47760884032: confirmación interna de ocultamiento con datos sintéticos."
+      ]
+    },
+    {
+      "id": "NEG-02",
+      "title": "Ingresos, gastos, transferencias y devoluciones sin duplicación",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: ingreso persistido y reutilización desde plantilla en Auth aislado. Pendiente cotejo conjunto de los cuatro tipos."
+      ]
+    },
+    {
+      "id": "NEG-03",
+      "title": "Tarjetas: compra desde movimientos, cuotas, intereses, manejo, edición, pagos y cupo",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: compra manual, pago parcial y unificación con validación de efectivo. 47760884032: compra desde Movimientos, cupo y edición sin duplicar gasto."
+      ]
+    },
+    {
+      "id": "NEG-04",
+      "title": "Préstamos recibidos y otorgados: condiciones, edición, capital, intereses y cobros",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: otorgamiento, cobro, condonación, recuperación, préstamo recibido y consolidación con datos sintéticos en Auth aislado."
+      ]
+    },
+    {
+      "id": "NEG-05",
+      "title": "Obligaciones y suscripciones: recurrencias, componentes Coomeva, pagos parciales",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: controles del motor y exportación de Coomeva en aislamiento. Pendiente recorrido combinado con edición de suscripción y pagos parciales."
+      ]
+    },
+    {
+      "id": "NEG-06",
+      "title": "Presupuesto, metas, reservas y flujo proyectado",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: calendario y flujo de ingreso proyectado en aislamiento. Pendiente recorrido conjunto de presupuesto, metas y reservas."
+      ]
+    },
+    {
+      "id": "NEG-07",
+      "title": "Panorama financiero, indicadores, gráficos y reportes",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47760884032: cuotas próximas en Inicio sin escritura del libro. 47749312600: Indicadores, cierre mensual y exportación Excel en aislamiento."
+      ]
+    },
+    {
+      "id": "NEG-08",
+      "title": "Catálogos y beneficiarios categorizados",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47760884032: clasificación del beneficiario y recorrido integrado de préstamo otorgado. Pendiente cierre de edición, restauración y dependencias."
+      ]
+    },
+    {
+      "id": "NEG-09",
+      "title": "Fidelidad gráfica, marca, navegación y diálogos internos web/Android",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47811958226: capturas sintéticas de Inicio y paridad de recursos. Pendiente cotejo integral de todas las láminas."
+      ]
+    },
+    {
+      "id": "NEG-10",
+      "title": "Recorridos financieros integrados con persistencia y sincronización entre plataformas",
+      "status": "PENDIENTE_VALIDACION_INTEGRAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: persistencia Auth/PostgREST aislada en navegador y sincronización de avisos con el RPC nativo. Pendiente validación financiera cruzada en la candidata desplegada."
+      ]
+    },
+    {
+      "id": "MUS-12",
+      "title": "Usuario permanente de pruebas y administración exclusiva por titular",
+      "decision": "DEC-MF-009",
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 47759931118: navegador verificó configuración inicial, persistencia en la simulación del servicio y finalización voluntaria. Pendiente validación consolidada de destino."
+      ]
+    },
+    {
+      "id": "MUS-13",
+      "title": "Reinicio exclusivo de datos sintéticos con respaldo y confirmación; escenarios conservables",
+      "decision": "DEC-MF-009",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
+    },
+    {
+      "id": "MUS-14",
+      "title": "Liberación no destructiva, funciones candidatas por identidad y QA aislada de cambios compartidos",
+      "decision": "DEC-MF-009",
+      "status": "PENDIENTE",
+      "productVersion": "2.7.6"
     }
   ],
   "excluded": [
@@ -385,8 +601,8 @@
     "Papelera financiera general"
   ],
   "constraints": [
-    "Un titular",
-    "No ejecutar Lanzar definitiva",
+    "Multiusuario privado por invitación; aislamiento por identidad; sin cambio de usuario dentro de sesión",
+    "Sustituir Lanzar definitiva por liberación no destructiva; prohibida limpieza global",
     "Sin instalaciones PC ni servicios nuevos",
     "Reutilizar motores y evidencias"
   ]

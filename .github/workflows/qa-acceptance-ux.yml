@@ -1,0 +1,46 @@
+name: MisFinanzas acceptance hotfix QA (synthetic only)
+on:
+  push:
+    branches:
+      - fix/acceptance-276-finance-ux
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check source syntax and web/Android parity
+        run: |
+          set -euo pipefail
+          node --input-type=module --check < web/integrated.js
+          node --check web/operations-ui.js
+          node tools/check-assets.cjs
+      - name: Install browser test dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Test synthetic finance and account acceptance in desktop and mobile
+        run: |
+          mkdir -p evidence
+          npx playwright test --config=playwright.config.cjs --project=desktop --project=mobile tests/browser/acceptance-ux-276.spec.cjs
+      - name: Preserve synthetic financial screens
+        uses: actions/upload-artifact@v4
+        with:
+          name: inicio-ux-${{ github.sha }}
+          path: |
+            evidence/inicio-*.png
+            evidence/modulo-*.png
+          retention-days: 7
+      - name: Preserve failure traces only
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-ux-fail-${{ github.sha }}
+          path: |
+            test-results/
+            evidence/playwright.json
+          if-no-files-found: ignore
+          retention-days: 7
