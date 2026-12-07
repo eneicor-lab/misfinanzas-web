@@ -278,4 +278,248 @@ REVOKE ALL ON FUNCTION mf_next.accept_private_invitation(uuid) FROM PUBLIC,anon,
 -- Intentionally unavailable to clients until app_owner enrollment, Auth delivery and full gates are integrated.
 
 
+
+-- SOURCE 031_candidate_personal_onboarding.sql
+-- Candidate resumable onboarding state; financial writes remain in existing modules.
+
+CREATE TABLE IF NOT EXISTS mf_next.personal_onboarding (
+ owner_id uuid PRIMARY KEY REFERENCES mf_next.private_access(owner_id),
+ revision integer NOT NULL DEFAULT 0,
+ completed_steps text[] NOT NULL DEFAULT '{}',
+ finished_at timestamptz,
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE mf_next.personal_onboarding ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mf_next.personal_onboarding FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION mf_next.get_personal_onboarding()
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE r mf_next.personal_onboarding%ROWTYPE;
+BEGIN
+ IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION 'Not authorized' USING ERRCODE='42501'; END IF;
+ SELECT * INTO r FROM mf_next.personal_onboarding WHERE owner_id=auth.uid();
+ RETURN jsonb_build_object('revision',coalesce(r.revision,0),'completedSteps',coalesce(r.completed_steps,'{}'::text[]),'finishedAt',r.finished_at);
+END $$;
+CREATE OR REPLACE FUNCTION mf_next.save_personal_onboarding(p_revision integer,p_steps text[],p_finish boolean DEFAULT false)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE r mf_next.personal_onboarding%ROWTYPE;
+BEGIN
+ IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION 'Not authorized' USING ERRCODE='42501'; END IF;
+ IF p_revision IS NULL OR p_steps IS NULL OR p_finish IS NULL OR array_position(p_steps,NULL) IS NOT NULL OR cardinality(p_steps)>9 OR NOT p_steps <@ ARRAY['profile','accounts','debts','catalogs','obligations','goals','notifications','backup','security']::text[] THEN RAISE EXCEPTION 'Invalid onboarding state'; END IF;
+ INSERT INTO mf_next.personal_onboarding(owner_id) VALUES(auth.uid()) ON CONFLICT DO NOTHING;
+ SELECT * INTO STRICT r FROM mf_next.personal_onboarding WHERE owner_id=auth.uid() FOR UPDATE;
+ IF r.revision<>p_revision THEN RAISE EXCEPTION 'Revision conflict' USING ERRCODE='40001'; END IF;
+ UPDATE mf_next.personal_onboarding SET revision=revision+1,completed_steps=ARRAY(SELECT DISTINCT unnest(p_steps) ORDER BY 1),finished_at=CASE WHEN p_finish THEN coalesce(finished_at,now()) ELSE finished_at END,updated_at=now() WHERE owner_id=auth.uid();
+ RETURN mf_next.get_personal_onboarding();
+END $$;
+REVOKE ALL ON FUNCTION mf_next.get_personal_onboarding(),mf_next.save_personal_onboarding(integer,text[],boolean) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION mf_next.get_personal_onboarding(),mf_next.save_personal_onboarding(integer,text[],boolean) TO authenticated;
+
+
+
+-- SOURCE 032_candidate_backup_change_tracking.sql
+-- Candidate DEC-MF-007: transactional tracking of recoverable module changes.
+-- Requires 025. Worker snapshot/verification and other recoverable stores require separate QA.
+
+CREATE TABLE IF NOT EXISTS mf_next.personal_backup_revision (
+ owner_id uuid PRIMARY KEY REFERENCES auth.users(id),
+ data_revision bigint NOT NULL DEFAULT 1 CHECK(data_revision>0),
+ backed_revision bigint NOT NULL DEFAULT 0 CHECK(backed_revision>=0 AND backed_revision<=data_revision),
+ last_change_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ last_verified_backup_at timestamptz
+);
+ALTER TABLE mf_next.personal_backup_revision ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mf_next.personal_backup_revision FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION mf_next.track_recoverable_module_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_owner uuid; v_module text;
+BEGIN
+ IF TG_OP='DELETE' THEN v_owner:=OLD.owner_id; v_module:=OLD.module;
+ ELSE v_owner:=NEW.owner_id; v_module:=NEW.module; END IF;
+ IF TG_OP='UPDATE' THEN
+  IF NEW.owner_id IS DISTINCT FROM OLD.owner_id OR NEW.module IS DISTINCT FROM OLD.module THEN
+   RAISE EXCEPTION 'Module identity is immutable';
+  END IF;
+  IF NEW.payload IS NOT DISTINCT FROM OLD.payload THEN RETURN NEW; END IF;
+  IF v_module='preferences' AND jsonb_typeof(NEW.payload)='object' AND jsonb_typeof(OLD.payload)='object' AND (NEW.payload-'lastBackupAt') IS NOT DISTINCT FROM (OLD.payload-'lastBackupAt') THEN RETURN NEW; END IF;
+ END IF;
+ IF v_module IN ('book','catalogs','planning','reminders','preferences') THEN
+  INSERT INTO mf_next.personal_backup_revision(owner_id) VALUES(v_owner)
+  ON CONFLICT(owner_id) DO UPDATE SET data_revision=mf_next.personal_backup_revision.data_revision+1,last_change_at=clock_timestamp();
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION mf_next.track_recoverable_module_change() FROM PUBLIC,anon,authenticated;
+LOCK TABLE mf_next.module_state IN SHARE ROW EXCLUSIVE MODE;
+INSERT INTO mf_next.personal_backup_revision(owner_id)
+ SELECT DISTINCT owner_id FROM mf_next.module_state WHERE module IN ('book','catalogs','planning','reminders','preferences')
+ ON CONFLICT(owner_id) DO NOTHING;
+DROP TRIGGER IF EXISTS track_recoverable_module_change ON mf_next.module_state;
+CREATE TRIGGER track_recoverable_module_change AFTER INSERT OR UPDATE OR DELETE ON mf_next.module_state
+ FOR EACH ROW EXECUTE FUNCTION mf_next.track_recoverable_module_change();
+
+
+
+-- SOURCE 033_candidate_backup_snapshot.sql
+-- Candidate internal snapshot contract. Requires 032.
+-- No client or worker grants until scoped worker authentication and Drive verification exist.
+
+CREATE OR REPLACE FUNCTION mf_next.personal_backup_snapshot(p_owner uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT jsonb_build_object('owner',r.owner_id,'revision',r.data_revision,
+ 'modules',coalesce((SELECT jsonb_object_agg(m.module,CASE WHEN m.module='preferences' AND jsonb_typeof(m.payload)='object' THEN m.payload-'lastBackupAt' ELSE m.payload END) FROM mf_next.module_state m
+ WHERE m.owner_id=r.owner_id AND m.module IN ('book','catalogs','planning','reminders','preferences')),'{}'::jsonb))
+ FROM mf_next.personal_backup_revision r
+ WHERE r.owner_id=p_owner AND r.data_revision>r.backed_revision
+ AND mf_next.private_access_active(r.owner_id)
+$$;
+REVOKE ALL ON FUNCTION mf_next.personal_backup_snapshot(uuid) FROM PUBLIC,anon,authenticated;
+-- Internal acknowledgement only: caller must verify durable encrypted object and its digest.
+CREATE OR REPLACE FUNCTION mf_next.ack_personal_backup_revision(p_owner uuid,p_revision bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ UPDATE mf_next.personal_backup_revision
+ SET backed_revision=p_revision,last_verified_backup_at=clock_timestamp()
+ WHERE owner_id=p_owner AND p_revision>backed_revision AND p_revision<=data_revision;
+ RETURN FOUND;
+END $$;
+REVOKE ALL ON FUNCTION mf_next.ack_personal_backup_revision(uuid,bigint) FROM PUBLIC,anon,authenticated;
+
+
+
+-- SOURCE 034_candidate_backup_receipts.sql
+-- Candidate receipt ledger. Requires 033; trusted worker integration still required.
+
+CREATE TABLE IF NOT EXISTS mf_next.personal_backup_receipt (
+ owner_id uuid NOT NULL REFERENCES mf_next.personal_backup_revision(owner_id),
+ revision bigint NOT NULL CHECK(revision>0),
+ object_id text NOT NULL CHECK(length(object_id) BETWEEN 1 AND 512),
+ sha256 text NOT NULL CHECK(sha256 ~ '^[0-9a-f]{64}$'),
+ verified_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(owner_id,revision),
+ UNIQUE(owner_id,object_id)
+);
+ALTER TABLE mf_next.personal_backup_receipt ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mf_next.personal_backup_receipt FROM PUBLIC,anon,authenticated;
+DROP FUNCTION mf_next.ack_personal_backup_revision(uuid,bigint);
+CREATE OR REPLACE FUNCTION mf_next.ack_personal_backup_revision(p_owner uuid,p_revision bigint,p_object_id text,p_sha256 text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE r mf_next.personal_backup_revision%ROWTYPE;
+BEGIN
+ SELECT * INTO r FROM mf_next.personal_backup_revision WHERE owner_id=p_owner FOR UPDATE;
+ IF NOT FOUND OR p_revision IS NULL OR p_revision<1 OR p_revision>r.data_revision THEN RETURN false; END IF;
+ IF EXISTS(SELECT 1 FROM mf_next.personal_backup_receipt WHERE owner_id=p_owner AND revision=p_revision) THEN
+  RETURN EXISTS(SELECT 1 FROM mf_next.personal_backup_receipt WHERE owner_id=p_owner AND revision=p_revision AND object_id=p_object_id AND sha256=p_sha256);
+ END IF;
+ IF p_revision<=r.backed_revision THEN RETURN false; END IF;
+ INSERT INTO mf_next.personal_backup_receipt(owner_id,revision,object_id,sha256) VALUES(p_owner,p_revision,p_object_id,p_sha256);
+ UPDATE mf_next.personal_backup_revision SET backed_revision=p_revision,last_verified_backup_at=clock_timestamp() WHERE owner_id=p_owner;
+ RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION mf_next.ack_personal_backup_revision(uuid,bigint,text,text) FROM PUBLIC,anon,authenticated;
+
+
+
+-- SOURCE 035_candidate_personal_backup_status.sql
+-- Candidate owner-only status; no Drive identifiers or credentials exposed.
+
+CREATE OR REPLACE FUNCTION mf_next.personal_backup_status()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE result jsonb;
+BEGIN
+ IF NOT mf_next.private_access_active(auth.uid()) THEN
+  RAISE EXCEPTION 'Access denied' USING ERRCODE='42501';
+ END IF;
+ SELECT jsonb_build_object('lastActivity',a.last_activity,'lastChange',r.last_change_at,
+ 'lastVerifiedBackup',r.last_verified_backup_at,'dataRevision',r.data_revision,
+ 'backedRevision',r.backed_revision,'status',CASE WHEN r.owner_id IS NULL THEN 'untracked'
+ WHEN r.data_revision>r.backed_revision THEN 'pending' ELSE 'current' END)
+ INTO result FROM mf_next.private_access a
+ LEFT JOIN mf_next.personal_backup_revision r ON r.owner_id=a.owner_id
+ WHERE a.owner_id=auth.uid();
+ RETURN result;
+END $$;
+REVOKE ALL ON FUNCTION mf_next.personal_backup_status() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION mf_next.personal_backup_status() TO authenticated;
+
+
+
+-- SOURCE 036_candidate_session_revocation.sql
+-- Candidate session-level revocation, not yet device enrollment or MFA.
+
+CREATE TABLE IF NOT EXISTS mf_next.revoked_session (
+ owner_id uuid NOT NULL REFERENCES mf_next.private_access(owner_id),
+ session_id uuid NOT NULL,
+ revoked_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(owner_id,session_id)
+);
+ALTER TABLE mf_next.revoked_session ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mf_next.revoked_session FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION mf_next.current_access_active()
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT mf_next.private_access_active(auth.uid()) AND EXISTS(
+ SELECT 1 FROM auth.sessions s WHERE s.user_id=auth.uid()
+ AND s.id::text=auth.jwt()->>'session_id'
+ AND NOT EXISTS(SELECT 1 FROM mf_next.revoked_session r WHERE r.owner_id=s.user_id AND r.session_id=s.id))
+$$;
+CREATE OR REPLACE FUNCTION mf_next.revoke_other_sessions()
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE n integer;
+BEGIN
+ IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION 'Access denied' USING ERRCODE='42501'; END IF;
+ INSERT INTO mf_next.revoked_session(owner_id,session_id)
+ SELECT s.user_id,s.id FROM auth.sessions s WHERE s.user_id=auth.uid()
+ AND s.id::text<>auth.jwt()->>'session_id' ON CONFLICT DO NOTHING;
+ GET DIAGNOSTICS n=ROW_COUNT;
+ RETURN n;
+END $$;
+-- Keep revocation operation internal until step-up authentication and all RPC gates are verified.
+REVOKE ALL ON FUNCTION mf_next.revoke_other_sessions() FROM PUBLIC,anon,authenticated;
+
+
+
+-- SOURCE 037_candidate_notification_session_gate.sql
+-- Candidate: reject revoked sessions in native notification capability paths.
+-- Requires 023, 026 and 036. Fail closed if expected definitions differ.
+
+DO $patch$
+DECLARE d text; anchor text;
+BEGIN
+ SELECT pg_get_functiondef('mf_next.native_notification_register(uuid,text,boolean)'::regprocedure) INTO d;
+ anchor:='IF owner IS NULL OR NOT mf_next.private_access_active(owner) OR NOT EXISTS';
+ IF position(anchor IN d)=0 THEN RAISE EXCEPTION 'Unexpected registration definition'; END IF;
+ EXECUTE replace(d,anchor,'IF owner IS NULL OR NOT mf_next.current_access_active() OR NOT EXISTS');
+ SELECT pg_get_functiondef('mf_next.native_notification_poll(uuid,text,integer,jsonb)'::regprocedure) INTO d;
+ anchor:='IF NOT EXISTS(SELECT 1 FROM auth.sessions s JOIN auth.users u ON u.id=s.user_id WHERE s.id=(device->>''session'')::uuid AND s.user_id=owner';
+ IF position(anchor IN d)=0 THEN RAISE EXCEPTION 'Unexpected poll definition'; END IF;
+ EXECUTE replace(d,anchor,anchor||' AND NOT EXISTS(SELECT 1 FROM mf_next.revoked_session r WHERE r.owner_id=s.user_id AND r.session_id=s.id)');
+END $patch$;
+
+
+
+-- SOURCE 038_candidate_session_rpc_gates.sql
+-- Candidate: extend session gate to personal status, activity and administration.
+
+DO $patch$
+DECLARE sig text; d text; anchor text;
+BEGIN
+ FOREACH sig IN ARRAY ARRAY['mf_next.personal_backup_status()','mf_next.is_platform_admin()'] LOOP
+ SELECT pg_get_functiondef(sig::regprocedure) INTO d;
+ anchor:='mf_next.private_access_active(auth.uid())';
+ IF position(anchor IN d)=0 THEN RAISE EXCEPTION 'Unexpected definition: %',sig; END IF;
+ EXECUTE replace(d,anchor,'mf_next.current_access_active()');
+ END LOOP;
+END $patch$;
+CREATE OR REPLACE FUNCTION mf_next.record_personal_activity()
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NOT mf_next.current_access_active() THEN RETURN false; END IF;
+ UPDATE mf_next.private_access SET last_activity=greatest(last_activity,clock_timestamp())
+ WHERE owner_id=auth.uid() AND status='active';
+ RETURN FOUND;
+END $$;
+REVOKE ALL ON FUNCTION mf_next.record_personal_activity() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION mf_next.record_personal_activity() TO authenticated;
+
+
 ROLLBACK;
