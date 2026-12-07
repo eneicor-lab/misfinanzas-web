@@ -228,11 +228,11 @@ let manageHiddenAccounts=false,auditAccount='';
 function normalAccounts(){return Object.values(state().bank.accounts).filter(a=>a.hidden!==true);}
 function defaultAccount(kind){return normalAccounts().find(a=>a[kind==='income'?'defaultIncome':'defaultExpense'])?.id||'';}
 function ordinaryEvents(events){return events.filter(e=>![e.from,e.to,e.adjustedAccount].filter(Boolean).some(id=>state().bank.accounts[id]?.hidden===true));}
-function confirmInside(title,message,label=title){
+function confirmInside(title,message,label=title,actionLabel='Aceptar'){
  return new Promise(resolve=>{
   const dialog=el('dialog');dialog.className='mf-inline-confirm';dialog.setAttribute('aria-label',label);
   const text=el('p',message);
-  const controls=el('div',undefined,'actions'),accept=button('Aceptar',()=>{approved=true;dialog.close();}),cancel=button('Cancelar',()=>dialog.close(),'secondary');
+  const controls=el('div',undefined,'actions'),accept=button(actionLabel,()=>{approved=true;dialog.close();}),cancel=button('Cancelar',()=>dialog.close(),'secondary');
   let approved=false;controls.append(accept,cancel);dialog.append(el('h2',title),text,controls);
   dialog.addEventListener('close',()=>{dialog.remove();resolve(approved);},{once:true});
   document.body.append(dialog);dialog.showModal();
@@ -850,7 +850,7 @@ function confirmLoginSecondFactor({verify,recover}){
  });
 }
 async function enterWithCurrentPassword(email,password){
- ready=false;if(await recoverTabSession(email,password)){passwordAuthenticated=true;recoveredRows=null;await initialize();return;}await api.login(email,password,confirmLoginSecondFactor,()=>confirmInside('Sesión en otro dispositivo','Si continúas, se cerrará la sesión anterior. Los movimientos que aún estén pendientes seguirán cifrados en ese dispositivo. ¿Cerrar la sesión anterior y continuar?', 'Cerrar y continuar'));await clearBiometric();passwordAuthenticated=true;
+ ready=false;if(await recoverTabSession(email,password)){passwordAuthenticated=true;recoveredRows=null;await initialize();return;}await api.login(email,password,confirmLoginSecondFactor,()=>confirmInside('Sesión en otro dispositivo','Si continúas, se cerrará la sesión anterior. Los movimientos que aún estén pendientes seguirán cifrados en ese dispositivo. ¿Cerrar la sesión anterior y continuar?', 'Sesión en otro dispositivo', 'Cerrar y continuar'));await clearBiometric();passwordAuthenticated=true;
  if(vault.unlocked)vault.lock();
  const opened=await openCurrentAccess({api,vault,password,validators,checkBook:state=>E.check(state)});
  recoveredRows=opened.rows||null;await initialize();retainTabSession();
