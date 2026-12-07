@@ -159,6 +159,13 @@ END $qa$;
 ROLLBACK;
 SQL
  echo 'PASS candidate migration installation and basic invariants'
+ if [[ "$MF_COMMIT_MESSAGE" == *"[invite-mail-qa]"* ]]; then
+  pg -d postgres <<'SQL'
+INSERT INTO mf_next.platform_admin(owner_id) SELECT owner_id FROM mf_next.app_owner ON CONFLICT DO NOTHING;
+UPDATE mf_next.access_capacity SET max_users=2,invitation_minutes=30 WHERE singleton;
+SQL
+  node --experimental-strip-types tests/invitation-delivery-real.cjs
+ fi
  exit
 fi
 if [[ "${MF_COMMIT_MESSAGE:-}" == *"[access-qa]"* ]]; then

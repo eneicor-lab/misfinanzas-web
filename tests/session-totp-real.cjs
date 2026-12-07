@@ -21,7 +21,9 @@ function totp(secret){
  return String(number%1000000).padStart(6,'0');
 }
 
-(async()=>{
+module.exports={totp};
+
+if(require.main===module)(async()=>{
  let assurance;
  const api=create({
   base:'https://synthetic.supabase.co',
