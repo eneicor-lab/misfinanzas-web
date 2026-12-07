@@ -81,15 +81,23 @@ GRANT EXECUTE ON FUNCTION mf_next.release_admin(uuid,text,jsonb) TO authenticate
 SQL
  pg -d postgres -c 'CREATE ROLE mf_backup NOLOGIN'
  pg -d postgres -f /sql/023_backup_notification_result.sql
- for f in sql/0{23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55}_candidate_*.sql; do
-  echo "Applying $f"
-  pg -d postgres -f "/$f"
- done
+ # Run the exact coordinated installer, including original-owner bootstrap.
+ # The runner injects the disposable service ID and this connection uses its local socket.
+ pg -d postgres <<'SQL'
+DO $qa$ BEGIN
+ IF inet_server_addr() IS NOT NULL OR current_database() <> 'postgres' OR session_user <> 'postgres'
+ THEN RAISE EXCEPTION 'Unexpected migration QA destination'; END IF;
+END $qa$;
+SQL
+ pg -d postgres -f /sql/CONSOLIDATED_023_055_WITH_ADMIN_CANDIDATE.sql
  pg -d postgres <<'SQL'
 DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='mf_next' AND table_name='app_owner' AND column_name='slot') THEN RAISE EXCEPTION 'Single owner restriction remains'; END IF;
  IF has_function_privilege('authenticated','mf_next.accept_private_invitation(uuid)','EXECUTE') THEN RAISE EXCEPTION 'Premature invitation grant'; END IF;
  IF NOT EXISTS(SELECT 1 FROM mf_next.app_owner) THEN RAISE EXCEPTION 'Existing owner lost'; END IF;
+ IF (SELECT count(*) FROM mf_next.platform_admin) <> 1
+ OR NOT EXISTS(SELECT 1 FROM mf_next.platform_admin a JOIN mf_next.technical_backup_owner o USING(owner_id) WHERE o.singleton)
+ THEN RAISE EXCEPTION 'Installer did not bootstrap only the original owner'; END IF;
 END $$;
 SQL
  pg -d postgres <<'SQL'
@@ -118,7 +126,6 @@ BEGIN
   RAISE EXCEPTION 'Uninvited write accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
- INSERT INTO mf_next.platform_admin(owner_id) VALUES(a) ON CONFLICT DO NOTHING;
  UPDATE mf_next.access_capacity SET max_users=2,invitation_minutes=30 WHERE singleton;
  INSERT INTO mf_next.access_invitation(email,created_by,expires_at) VALUES(lower(mail),a,now()+interval '30 minutes') RETURNING id INTO inv;
  SET LOCAL ROLE authenticated;
