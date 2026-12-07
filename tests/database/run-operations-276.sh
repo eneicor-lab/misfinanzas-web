@@ -66,6 +66,8 @@ if [[ "${MF_COMMIT_MESSAGE:-}" == *"[migration-qa]"* ]]; then
  assert(created.ok,'Second isolated Auth identity creation failed: '+created.status);
  const login=await fetch(base+'/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(credentials)});
  assert(login.ok,'Second isolated Auth login failed: '+login.status);
+ const extra=await fetch(base+'/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(credentials)});
+ assert(extra.ok,'Additional isolated Auth session creation failed: '+extra.status);
  console.log('PASS second verified isolated identity and session created');
  })().catch(e=>{console.error(e.message);process.exitCode=1});
 JS
@@ -93,7 +95,7 @@ SQL
  pg -d postgres <<'SQL'
 BEGIN;
 DO $qa$
-DECLARE a uuid; b uuid; sid uuid; inv uuid; mail text; device uuid;
+DECLARE a uuid; b uuid; sid uuid; inv uuid; mail text; device uuid; sid_other uuid; device_other uuid;
 BEGIN
  SELECT owner_id INTO STRICT a FROM mf_next.app_owner;
  SELECT id,email INTO b,mail FROM auth.users WHERE id<>a AND email_confirmed_at IS NOT NULL LIMIT 1;
@@ -134,6 +136,20 @@ BEGIN
  device:=mf_next.bind_personal_device(repeat('a',64),'Synthetic Android','android');
  IF device IS NULL OR mf_next.bind_personal_device(repeat('a',64),NULL,NULL) IS DISTINCT FROM device
  OR jsonb_array_length(mf_next.list_personal_devices())<>1 THEN RAISE EXCEPTION 'Persistent device binding differs'; END IF;
+ RESET ROLE;
+ SELECT id INTO sid_other FROM auth.sessions WHERE user_id=b AND id<>sid LIMIT 1;
+ IF sid_other IS NULL THEN RAISE EXCEPTION 'Additional QA session missing'; END IF;
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'session_id',sid_other,'aal','aal2')::text,true);
+ SET LOCAL ROLE authenticated;
+ device_other:=mf_next.bind_personal_device(repeat('b',64),'Synthetic web','web');
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'session_id',sid,'aal','aal2')::text,true);
+ IF device_other IS NULL OR NOT mf_next.revoke_personal_device(device_other) THEN
+  RAISE EXCEPTION 'Device revocation failed';
+ END IF;
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'session_id',sid_other,'aal','aal2')::text,true);
+ IF mf_next.current_access_active() THEN RAISE EXCEPTION 'Revoked device session retained access'; END IF;
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'session_id',sid,'aal','aal2')::text,true);
+ IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION 'Revocation affected controlling device'; END IF;
  RESET ROLE;
 
  PERFORM mf_next.put_module_state('preferences',0,'{"qa":"second"}'::jsonb);
