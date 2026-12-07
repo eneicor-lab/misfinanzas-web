@@ -99,6 +99,7 @@
    if(factor)await authorized('/auth/v1/factors/'+encodeURIComponent(id),{method:'DELETE'});
   }
   return Object.freeze({
+   personalDrive:action=>authorized('/functions/v1/misfinanzas-personal-drive',{method:'POST',body:{action}}),
    prepareTotp,verifyTotp:(id,code)=>verifyTotp(id,code),cancelTotpEnrollment,acceptInvitation,
    sendPrivateInvitation:email=>authorized('/functions/v1/misfinanzas-invite',{method:'POST',body:{email}}),
    adminTestStatus:()=>authorized('/rest/v1/rpc/admin_test_status',{headers:profile}),
