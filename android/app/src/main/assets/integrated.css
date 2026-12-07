@@ -257,3 +257,17 @@ header .brand-symbol {
   border-radius:50%;
   font-size:1.5rem;
 }
+
+.android-credit-card { display:grid;gap:.65rem;min-width:0; }
+.android-credit-heading { display:grid;grid-template-columns:2rem minmax(0,1fr);column-gap:.55rem;align-items:center; }
+.android-credit-heading svg { grid-row:span 2;width:1.75rem;height:1.75rem;color:#075ba8; }
+.android-credit-heading h3,.android-credit-card dl { margin:0; }
+.android-credit-heading span { font-size:.82rem;color:#516577; }
+.android-credit-card progress { width:100%;accent-color:#0b9b74; }
+.android-credit-card dl { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem .65rem;font-size:.88rem; }
+.android-credit-card dd { margin:0;text-align:right;font-weight:650; }
+.android-credit-card details { border-top:1px solid var(--line); }
+.android-credit-card summary { display:flex;align-items:center;gap:.55rem;padding:.6rem .1rem;cursor:pointer; }
+.android-credit-card summary::after { content:'›';margin-left:auto; }
+.android-credit-card details[open] summary::after { transform:rotate(90deg); }
+.android-credit-card summary svg { width:1.15rem;height:1.15rem;color:#075ba8; }

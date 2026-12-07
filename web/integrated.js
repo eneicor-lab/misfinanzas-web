@@ -341,6 +341,39 @@ function editReceivedLoan(loan){
   });
  });
 }
+function renderAndroidCreditCard(card, owed, dates){
+ const section=el('section',undefined,'card android-credit-card');
+ const heading=el('header',undefined,'android-credit-heading');
+ heading.append(menuIcon('credit'),el('h3',card.name),el('span',card.limit===null?'Sin cupo definido':'Cupo: '+money(card.limit)));
+ section.append(heading);
+ if(card.limit!==null&&card.limit>0){
+  const used=el('progress');
+  used.max=card.limit;
+  used.value=Math.min(card.limit,owed);
+  used.setAttribute('aria-label','Cupo utilizado');
+  section.append(used);
+ }
+ const metrics=el('dl');
+ const active=card.purchases.filter(p=>p.active);
+ const pairs=[['Utilizado',money(owed)],['Disponible',card.limit===null?'Sin límite':money(card.limit-owed)],
+  ['Fecha de corte',dates?'Día '+dates.cutDay:'Sin configurar'],['Fecha de pago',dates?'Día '+dates.payDay:'Sin configurar'],
+  ['Cuotas activas',String(active.filter(p=>p.terms>p.paid).length)]];
+ for(const [label,value] of pairs)metrics.append(el('dt',label),el('dd',value));
+ section.append(metrics);
+ const groups=[
+  ['Movimientos','movements',actions(button('Compra',()=>purchase(card)))],
+  ['Cuotas','schedules',table(['Compra','Cuotas restantes','Pendiente'],active.map(p=>[p.name,p.terms-p.paid,money(MF49_LEDGER.outstanding(p))]))],
+  ['Pagos','accounts',actions(button('Pagar cuota',()=>payDebt(card,'card_payment'),'secondary'),button('Unificar saldo',()=>unifyCard(card),'secondary'))],
+  ['Configuración','settings',actions(button('Editar tarjeta',()=>editCard(card),'secondary'),button('Intereses y cuota de manejo',()=>opsUI().creditTerms(card),'secondary'),button('Corte y pago',()=>creditDates(card),'secondary'))]
+ ];
+ for(const [label,icon,content] of groups){
+  const detail=el('details'),summary=el('summary');
+  summary.append(menuIcon(icon),el('span',label));
+  detail.append(summary,content);
+  section.append(detail);
+ }
+ return section;
+}
 function creditDates(card){const prefs=read('preferences'),dates=prefs.creditDates?.[card.id]||{};form('Fechas de corte y pago',[{...field('cutDay','Día de corte','number',dates.cutDay||15),min:1,max:31},{...field('payDay','Día de pago','number',dates.payDay||5),min:1,max:31}],d=>save('preferences',{...prefs,creditDates:{...(prefs.creditDates||{}),[card.id]:d}}));}
 function unifyCard(card){
  const origins=card.purchases.filter(p=>p.active&&MF49_LEDGER.outstanding(p)>0);
@@ -662,7 +695,7 @@ function render(){if(!ready||locked)return;if(window.MF_NATIVE)void consumeNativ
  }else if(view==='reports'){renderReports(target);
  }else if(view==='accounts'){renderAccounts(target);
  }else if(view==='movements'){renderMovements(target);
- }else if(view==='credit'){target.append(actions(button('Nueva tarjeta',addCard),button('Nuevo préstamo recibido',addLoan)));target.append(el('h2','Tarjetas de crédito'));const cards=el('div',undefined,'cards');for(const c of s.debt.cards){const d=el('section',undefined,'card'),owed=MF49_LEDGER.cardBalance(c),dates=read('preferences').creditDates?.[c.id];d.append(el('h2',c.name),el('p','Deuda: '+money(owed)),el('p','Cupo: '+(c.limit===null?'Sin límite':money(c.limit))+' · Disponible: '+(c.limit===null?'—':money(c.limit-owed))),el('p',dates?'Corte: día '+dates.cutDay+' · Pago: día '+dates.payDay:'Fechas de corte y pago sin configurar'),actions(button('Compra',()=>purchase(c)),button('Editar tarjeta',()=>editCard(c),'secondary'),button('Intereses y cuota de manejo',()=>opsUI().creditTerms(c),'secondary'),button('Pagar cuota',()=>payDebt(c,'card_payment'),'secondary'),button('Corte y pago',()=>creditDates(c),'secondary'),button('Unificar saldo',()=>unifyCard(c),'secondary')),table(['Compra','Cuotas restantes','Pendiente'],c.purchases.filter(p=>p.active).map(p=>[p.name,p.terms-p.paid,money(MF49_LEDGER.outstanding(p))])));cards.append(d);}if(s.debt.loans.length)target.append(el('h2','Préstamos recibidos · dinero que debo pagar'));for(const l of s.debt.loans){const d=el('section',undefined,'card');d.append(el('h2',l.name),el('p','Tipo: Préstamo recibido (deuda a mi cargo)'),el('p','Capital pendiente: '+money(l.principal)),el('p',l.closed?'Préstamo cerrado':'Cuotas: '+l.paidTerms+' de '+l.terms),actions(button('Registrar pago',()=>payDebt(l,'loan_payment')),button('Editar préstamo',()=>editReceivedLoan(l),'secondary'),button('Intereses y condiciones',()=>opsUI().creditTerms(l),'secondary')));cards.append(d);}target.append(cards);
+ }else if(view==='credit'){target.append(actions(button('Nueva tarjeta',addCard),button('Nuevo préstamo recibido',addLoan)));target.append(el('h2','Tarjetas de crédito'));const cards=el('div',undefined,'cards');for(const c of s.debt.cards){const d=el('section',undefined,'card'),owed=MF49_LEDGER.cardBalance(c),dates=read('preferences').creditDates?.[c.id];if(window.MF_NATIVE){cards.append(renderAndroidCreditCard(c,owed,dates));continue;}d.append(el('h2',c.name),el('p','Deuda: '+money(owed)),el('p','Cupo: '+(c.limit===null?'Sin límite':money(c.limit))+' · Disponible: '+(c.limit===null?'—':money(c.limit-owed))),el('p',dates?'Corte: día '+dates.cutDay+' · Pago: día '+dates.payDay:'Fechas de corte y pago sin configurar'),actions(button('Compra',()=>purchase(c)),button('Editar tarjeta',()=>editCard(c),'secondary'),button('Intereses y cuota de manejo',()=>opsUI().creditTerms(c),'secondary'),button('Pagar cuota',()=>payDebt(c,'card_payment'),'secondary'),button('Corte y pago',()=>creditDates(c),'secondary'),button('Unificar saldo',()=>unifyCard(c),'secondary')),table(['Compra','Cuotas restantes','Pendiente'],c.purchases.filter(p=>p.active).map(p=>[p.name,p.terms-p.paid,money(MF49_LEDGER.outstanding(p))])));cards.append(d);}if(s.debt.loans.length)target.append(el('h2','Préstamos recibidos · dinero que debo pagar'));for(const l of s.debt.loans){const d=el('section',undefined,'card');d.append(el('h2',l.name),el('p','Tipo: Préstamo recibido (deuda a mi cargo)'),el('p','Capital pendiente: '+money(l.principal)),el('p',l.closed?'Préstamo cerrado':'Cuotas: '+l.paidTerms+' de '+l.terms),actions(button('Registrar pago',()=>payDebt(l,'loan_payment')),button('Editar préstamo',()=>editReceivedLoan(l),'secondary'),button('Intereses y condiciones',()=>opsUI().creditTerms(l),'secondary')));cards.append(d);}target.append(cards);
  }else if(view==='schedules'){target.append(actions(button('Agregar obligación o suscripción',()=>addSchedule())),el('p','Las programaciones generan recordatorios; nunca registran movimientos automáticamente.'),table(['Nombre','Cuenta de origen','Periodicidad','Próximo vencimiento','Importe','Acciones'],read('reminders').map(r=>[r.name,state().bank.accounts[r.accountId]?.name||'Asignar cuenta',r.type+(r.type==='custom'?' '+r.every+' '+r.unit:''),MF_SCHEDULE_ENGINE.nextDue(MF_SCHEDULE_ENGINE.fromReminder(r),today())||'Sin vencimientos',money(r.amount),actions(button('Editar',()=>addSchedule(r),'secondary'),button(r.paused?'Reanudar':'Pausar',()=>{save('reminders',read('reminders').map(x=>x.id===r.id?{...x,paused:!x.paused}:x));render();},'secondary'),button('Cancelar',async()=>{if(await confirmInside('Cancelar programación','Se conservará su historial. ¿Continuar?')){save('reminders',read('reminders').map(x=>x.id===r.id?{...x,cancelled:true}:x));render();}},'secondary'))])));
  renderAgenda(target);
  }else if(view==='planning'||view==='goals'){target.append(actions(button('Presupuesto',budget),button('Meta',goal),button('Reserva',reserve)),el('h2','Presupuestos'),table(['Categoría','Mes','Límite','Gastado'],plan.budgets.map(b=>[b.category,b.month,money(b.limit),money(P.spent(E.reportingEvents(s),b.month,b.category))])),el('h2','Metas'),table(['Meta','Cuenta','Objetivo','Reservado'],plan.goals.map(g=>[g.name,accountName(g.accountId),money(g.target),money(MF_SAFETY.sum(plan.reservations.filter(r=>r.goalId===g.id).map(r=>r.amount)))])),el('h2','Reservas'),table(['Reserva','Cuenta','Importe','Acciones'],plan.reservations.map(r=>[r.name,accountName(r.accountId),money(r.amount),button('Liberar',()=>{save('planning',P.release(read('planning'),r.id));render();},'secondary')])));

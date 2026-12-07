@@ -69,6 +69,7 @@ test('Acceptance: internal hide dialog, beneficiary classification, TC in expens
  await page.locator('#field-name').fill('TC sintética');
  await page.locator('#field-limit').fill('90000');
  await page.locator('#saveRecord').click();
+ if(mobile)await page.locator('.android-credit-card summary').filter({hasText:'Configuración'}).click();
  await expect(page.getByRole('button',{name:'Editar tarjeta'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Intereses y cuota de manejo'})).toBeVisible();
  if(mobile)await page.locator('#navigation').getByRole('button',{name:'Movimientos',exact:true}).click();
@@ -91,8 +92,10 @@ test('Acceptance: internal hide dialog, beneficiary classification, TC in expens
  });
  expect(ledger).toEqual({cardPurchases:1,bankDebits:0,cardBalance:10000});
  await navigate('Tarjetas y préstamos','Tarjetas y préstamos');
+ if(mobile)await page.locator('.android-credit-card summary').filter({hasText:'Cuotas'}).click();
  await expect(page.locator('#content')).toContainText('Compra TC sintética');
  await expect(page.locator('#content')).toContainText('10.000');
+ if(mobile)await page.locator('.android-credit-card summary').filter({hasText:'Configuración'}).click();
  await page.getByRole('button',{name:'Editar tarjeta',exact:true}).click();
  await page.locator('#field-name').fill('TC sintética editada');
  await page.locator('#field-limit').fill('120000');
