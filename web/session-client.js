@@ -10,7 +10,19 @@
   async function raw(path,{method='GET',body,token,headers={}}={}){
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
    try{const response=await request(base+path,{method,headers:{apikey:key,...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{}),...headers},body:body?JSON.stringify(body):undefined,signal:controller.signal,credentials:'omit',cache:'no-store',redirect:'error'});
-    const data=await response.json().catch(()=>null);if(!response.ok){const e=Error(path.includes('/auth/v1/token')?'No se pudo iniciar sesión. Revisa tus credenciales y la confirmación del correo.':data?.message||data?.error_description||'No se completó la solicitud');e.status=response.status;e.code=data?.code;throw e;}return data;
+    const data=await response.json().catch(()=>null);if(!response.ok){const messages={
+      invalid_credentials:'El correo o la contraseña no coinciden. Revisa ambos o elige Recuperar acceso.',
+      email_not_confirmed:'El correo no está confirmado. Abre el enlace de confirmación antes de ingresar.',
+      user_banned:'El acceso de esta cuenta está suspendido. Contacta al administrador de MisFinanzas.',
+      over_request_rate_limit:'Hubo demasiados intentos. Espera un momento antes de reintentar.'
+     };
+     const e=Error(path.includes('/auth/v1/token')
+      ? messages[data?.code]||(response.status>=500?'El servicio de autenticación no está disponible. Intenta de nuevo en unos minutos.':'No se pudo verificar el acceso. Revisa los datos o elige Recuperar acceso.')
+      : data?.message||data?.error_description||'No se completó la solicitud. Intenta de nuevo.');e.status=response.status;e.code=data?.code;throw e;}return data;
+   }catch(error){
+    if(error.name==='AbortError')throw Error('El servidor tardó demasiado. Comprueba tu conexión y vuelve a intentar.');
+    if(error instanceof TypeError)throw Error('No se pudo conectar con MisFinanzas. Comprueba tu conexión y vuelve a intentar.');
+    throw error;
    }finally{clearTimeout(timer);}
   }
   function accept(d){if(!d?.access_token||!d.user?.id||!d.user.email_confirmed_at)throw Error('Se requiere una cuenta con correo verificado');return {access:d.access_token,refresh:d.refresh_token,user:d.user,expires:Date.now()+Math.max(0,Number(d.expires_in||3600))*1000};}
