@@ -1,0 +1,39 @@
+name: Isolated laboratory bootstrap
+on:
+  push:
+    branches: [prep/sql-276-57c4603]
+permissions:
+  contents: read
+jobs:
+  laboratory:
+    if: contains(github.event.head_commit.message, '[lab-bootstrap-qa]')
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic-only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: synthetic-only
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Execute candidate scripts and negative cases
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f tests/database/qa-lab-bootstrap-fixture.sql
+          sed "s/target_email text := 'REPLACE_WITH_CONFIRMED_SYNTHETIC_EMAIL'/target_email text := 'synthetic@example.invalid'/" sql/REGISTER_PERMANENT_TEST_IDENTITY_CANDIDATE.sql > /tmp/register.sql
+          sed "s/target_email text := 'REPLACE_WITH_CONFIRMED_SYNTHETIC_EMAIL'/target_email text := 'original@example.invalid'/" sql/REGISTER_PERMANENT_TEST_IDENTITY_CANDIDATE.sql > /tmp/reject.sql
+          if psql -X -v ON_ERROR_STOP=1 -f /tmp/reject.sql; then exit 1; fi
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/register.sql
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/register.sql
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN
+            IF (SELECT count(*) FROM mf_next.platform_admin WHERE owner_id='00000000-0000-0000-0000-000000000001')<>1 OR (SELECT count(*) FROM mf_next.test_identity WHERE owner_id='00000000-0000-0000-0000-000000000002')<>1 OR (SELECT count(*) FROM mf_next.accounts WHERE owner_id='00000000-0000-0000-0000-000000000001')<>1 THEN RAISE EXCEPTION 'Invariant failed'; END IF;
+          END $$;
+          SQL
+          echo 'PASS isolated laboratory bootstrap and registration fixture'
