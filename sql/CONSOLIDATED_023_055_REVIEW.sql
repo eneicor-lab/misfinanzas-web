@@ -1,6 +1,15 @@
 -- REVIEW ONLY. Source 57c4603e7c4807f5dafa05351a53d9fae0834232
 -- Complete 33-source transactional rehearsal. Ends with ROLLBACK. Do not execute in production without coordinated authorization.
 BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '120s';
+CREATE TEMP TABLE mf_rehearsal_identity ON COMMIT DROP AS
+SELECT id FROM auth.users;
+CREATE TEMP TABLE mf_rehearsal_identity_links ON COMMIT DROP AS
+SELECT id,user_id FROM auth.identities;
+CREATE TEMP TABLE mf_rehearsal_owners ON COMMIT DROP AS
+SELECT owner_id FROM mf_next.app_owner;
+
 
 -- SOURCE 023_candidate_notification_owner_resolution.sql
 -- Candidate migration: device capability owner resolution; isolated QA required.
@@ -1240,5 +1249,15 @@ GRANT EXECUTE ON FUNCTION mf_next.issue_emergency_recovery(text),mf_next.emergen
 NOTIFY pgrst,'reload schema';
 
 
+DO $mf_rehearsal$
+BEGIN
+ IF EXISTS (SELECT id FROM mf_rehearsal_identity EXCEPT SELECT id FROM auth.users)
+ OR EXISTS (SELECT id FROM auth.users EXCEPT SELECT id FROM mf_rehearsal_identity)
+ OR EXISTS (SELECT id,user_id FROM mf_rehearsal_identity_links EXCEPT SELECT id,user_id FROM auth.identities)
+ OR EXISTS (SELECT id,user_id FROM auth.identities EXCEPT SELECT id,user_id FROM mf_rehearsal_identity_links)
+ OR EXISTS (SELECT owner_id FROM mf_rehearsal_owners EXCEPT SELECT owner_id FROM mf_next.app_owner)
+ THEN RAISE EXCEPTION 'Existing identity or owner changed'; END IF;
+END
+$mf_rehearsal$;
 SELECT 'candidate_023_055_rehearsal_reached_end' AS control;
 ROLLBACK;
