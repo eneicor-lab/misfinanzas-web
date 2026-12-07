@@ -31,7 +31,6 @@ jobs:
           POSTGRES_PASSWORD: ephemeral-client-only
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      PGCLIENT_CONTAINER: ${{ job.services.postgres.id }}
       PGHOST: aws-0-sa-east-1.pooler.supabase.com
       PGPORT: '5432'
       PGUSER: mf_backup.yjzgpspxvmimduuemxms
@@ -47,11 +46,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Verify TLS CA and stage restricted PostgreSQL client
+        env:
+          PGCLIENT_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
           echo '700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7  sql/certs/supabase-root.crt' | sha256sum -c -
           docker cp sql/certs/supabase-root.crt "$PGCLIENT_CONTAINER:/tmp/mf-supabase-root.crt"
       - name: Export one protected Auth and financial snapshot to encrypted private Drive
+        env:
+          PGCLIENT_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
           umask 077
