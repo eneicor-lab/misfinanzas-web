@@ -39,14 +39,16 @@ BEGIN
  SET LOCAL ROLE authenticated;
  IF mf_next.claim_application_session()->>'previous' IS DISTINCT FROM first_a::text
  OR mf_next.current_access_active() THEN RAISE EXCEPTION 'Unconfirmed handoff allowed'; END IF;
- IF mf_next.claim_application_session(first_a)->>'status'<>'active' OR NOT mf_next.current_access_active() THEN
+ IF mf_next.claim_application_session(first_a)->>'status'<>'active' THEN
   RAISE EXCEPTION 'Explicit handoff failed';
  END IF;
+ IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION 'New session denied'; END IF;
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',owner_a,'session_id',first_a)::text,true);
  IF mf_next.current_access_active() THEN RAISE EXCEPTION 'Previous session retained access'; END IF;
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',owner_b,'session_id',first_b)::text,true);
- IF mf_next.claim_application_session()->>'status'<>'active' OR NOT mf_next.current_access_active() THEN
+ IF mf_next.claim_application_session()->>'status'<>'active' THEN
   RAISE EXCEPTION 'Independent identity lost access';
  END IF;
+ IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION 'Independent session denied'; END IF;
 END $qa$;
 ROLLBACK;
