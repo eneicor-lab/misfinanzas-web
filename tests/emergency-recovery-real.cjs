@@ -35,7 +35,12 @@ global.MF_SAFETY=require('../web/finance-safety.js');
  const code=randomBytes(32).toString('hex');
  assert.equal(await api.issueEmergencyRecovery(code),true);
  await api.logout();
- const recovered=await api.login(email,password,async ({recover})=>{
+ await assert.rejects(api.login(email,password,async ({recover})=>{
+  await recover(code);
+  throw Error('synthetic cancellation');
+ }),/synthetic cancellation/);
+ const recovered=await api.login(email,password,async ({recover,verify})=>{
+  assert.equal(verify,null,'Lost-factor login resumes through the emergency code');
   await assert.rejects(recover(randomBytes(32).toString('hex')),error=>error.status===403);
   const replacement=await recover(code);
   assert.notEqual(replacement.secret,factor.secret);
@@ -49,5 +54,5 @@ global.MF_SAFETY=require('../web/finance-safety.js');
  assert.equal((await api.verifySession()).owner,initial.owner);
  await api.logout();
  await assert.rejects(api.login(email,password,async ({recover})=>{await recover(code);}),error=>error.status===403);
- console.log('PASS real Auth emergency recovery replaces lost TOTP, denies AAL1 data access and consumes the code');
+ console.log('PASS real Auth emergency recovery replaces lost TOTP, denies AAL1 data access and resumes after cancellation and consumes the code');
 })().catch(error=>{console.error(error.message);process.exitCode=1;});

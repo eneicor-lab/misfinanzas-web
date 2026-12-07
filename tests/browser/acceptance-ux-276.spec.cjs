@@ -271,3 +271,39 @@ test('Initial setup saves progress, restores it on reopening and finalizes expli
  await expect(page.locator('#content')).toContainText('Configuración inicial finalizada');
  expect(progress.revision).toBe(2);
 });
+
+test('Inicio includes the estimated card payment without posting a debit',async({page})=>{
+ const {book}=require('../make-book-fixture.cjs');
+ const owner='11111111-1111-4111-8111-111111111111';
+ const user={id:owner,email:'qa@example.invalid',email_confirmed_at:'2026-01-01'};
+ const modules={
+  book:{revision:1,payload:book},
+  preferences:{revision:1,payload:{version:1,notificationDays:3,idleMinutes:15,periods:[],
+   creditDates:{card:{cutDay:15,payDay:1}}}},
+ };
+ let moduleWrites=0;
+ await page.route('https://yjzgpspxvmimduuemxms.supabase.co/**',route=>{
+  const url=new URL(route.request().url());
+  if(url.pathname==='/auth/v1/token')return route.fulfill({json:{access_token:'synthetic',refresh_token:'synthetic',user}});
+  if(url.pathname==='/auth/v1/user')return route.fulfill({json:user});
+  if(url.pathname.endsWith('/current_access_active'))return route.fulfill({json:true});
+  if(url.pathname.endsWith('/release_status'))return route.fulfill({json:{phase:'unavailable'}});
+  if(url.pathname.endsWith('/get_module_state')){
+   const row=modules[url.searchParams.get('p_module')];
+   return route.fulfill({json:row?[row]:[]});
+  }
+  if(url.pathname.endsWith('/put_module_state')&&route.request().postDataJSON()?.p_module==='book')moduleWrites++;
+  return route.fulfill({status:404,json:{message:'Unconfigured synthetic request'}});
+ });
+ await page.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
+ await page.goto('/');
+ await page.locator('#email').fill(user.email);
+ await page.locator('#password').fill('Synthetic+QA!12345');
+ await page.locator('#signIn').click();
+ const payment=page.getByRole('button',{name:/Pago tarjeta: Tarjeta sintética/}).first();
+ await expect(payment).toContainText('Estimado');
+ await expect(payment).toContainText('1.500');
+ await payment.click();
+ await expect(page.locator('#pageTitle')).toHaveText('Tarjetas y préstamos');
+ expect(moduleWrites).toBe(0);
+});

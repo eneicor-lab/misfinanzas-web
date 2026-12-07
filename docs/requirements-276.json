@@ -453,15 +453,21 @@
       "id": "MUS-10",
       "title": "MFA, recuperación segura y autorización de nuevos dispositivos",
       "decision": "DEC-MF-008",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 47759931103: recuperación de emergencia con Auth aislado; código incorrecto y reutilizado rechazados, AAL1 sin acceso y TOTP de reemplazo verificado. Actions 47752865183: autorización persistente y revocación específica de dispositivo. Aviso de dispositivo probado en instalación aislada."
+      ]
     },
     {
       "id": "MUS-11",
       "title": "Cifrado local y acceso offline limitado ante revocación",
       "decision": "DEC-MF-008",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 47751444619: instalación aislada de 053. El contrato de servicio se probó con transporte simulado. Pendiente prueba de respaldo y recuperación con Drive real."
+      ]
     },
     {
       "id": "NEG-01",
@@ -557,8 +563,11 @@
       "id": "MUS-12",
       "title": "Usuario permanente de pruebas y administración exclusiva por titular",
       "decision": "DEC-MF-009",
-      "status": "PENDIENTE",
-      "productVersion": "2.7.6"
+      "status": "EVIDENCIA_PARCIAL",
+      "productVersion": "2.7.6",
+      "evidence": [
+        "Actions 47759931118: navegador verificó configuración inicial, persistencia en la simulación del servicio y finalización voluntaria. Pendiente validación consolidada de destino."
+      ]
     },
     {
       "id": "MUS-13",

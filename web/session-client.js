@@ -53,9 +53,10 @@
     if(factor.status==='unverified')await raw('/auth/v1/factors/'+encodeURIComponent(factor.id),{method:'DELETE',token});
    }
    if(epoch!==started)throw Error('La sesión cambió');
-   const factor=await raw('/auth/v1/factors',{method:'POST',body:{factor_type:'totp'},token});
-   if(epoch!==started||!factor?.id||!factor.totp?.secret)throw Error('No se pudo configurar el factor de reemplazo');
-   return {secret:factor.totp.secret,verify:async value=>{
+   const existing=(user.factors||[]).find(f=>f.factor_type==='totp'&&f.status==='verified');
+   const factor=existing||await raw('/auth/v1/factors',{method:'POST',body:{factor_type:'totp'},token});
+   if(epoch!==started||!factor?.id||!existing&&!factor.totp?.secret)throw Error('No se pudo configurar el factor de reemplazo');
+   return {secret:factor.totp?.secret,verify:async value=>{
     await verifyTotp(factor.id,value,true);
     if(await authorized('/rest/v1/rpc/finish_emergency_recovery',{method:'POST',headers:profile,body:{}})!==true)
      throw Error('La recuperación no se completó');

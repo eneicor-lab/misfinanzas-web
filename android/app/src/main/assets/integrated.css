@@ -209,3 +209,7 @@ header .brand-symbol {
 .dashboard-goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .55rem; margin: .55rem 0; }
 .dashboard-goal > small, .dashboard-goal > progress { grid-column: 1 / -1; }
 .dashboard-goal > strong { overflow-wrap: anywhere; }
+
+.dialog code, dialog code { overflow-wrap: anywhere; }
+.dashboard-payment { width: 100%; text-align: left; color: inherit; background: transparent; }
+.dashboard-payment > span { min-width: 0; overflow-wrap: anywhere; }
