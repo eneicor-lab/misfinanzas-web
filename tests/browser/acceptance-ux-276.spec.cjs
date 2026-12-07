@@ -29,6 +29,10 @@ test('Acceptance: internal hide dialog, beneficiary classification, TC in expens
  if(!mobile){
   await expect(header.locator('.brand-symbol')).toBeVisible();
   await expect(header.getByText('MisFinanzas',{exact:false})).toBeVisible();
+ }else{
+  await expect(page.locator('#androidTitle')).toBeVisible();
+  await expect(page.locator('#androidTitle')).toHaveText('MisFinanzas');
+  await expect(page.locator('#userIdentity .user-avatar')).toBeVisible();
  }
  await page.screenshot({path:'evidence/inicio-'+test.info().project.name+'.png',fullPage:true});
 
@@ -287,6 +291,7 @@ test('Inicio includes the estimated card payment without posting a debit',async(
   if(url.pathname==='/auth/v1/token')return route.fulfill({json:{access_token:'synthetic',refresh_token:'synthetic',user}});
   if(url.pathname==='/auth/v1/user')return route.fulfill({json:user});
   if(url.pathname.endsWith('/current_access_active'))return route.fulfill({json:true});
+  if(url.pathname.endsWith('/book_sync_contract'))return route.fulfill({json:{version:1,protected:true,enabled:true,authorized:true}});
   if(url.pathname.endsWith('/release_status'))return route.fulfill({json:{phase:'unavailable'}});
   if(url.pathname.endsWith('/get_module_state')){
    const row=modules[url.searchParams.get('p_module')];
