@@ -1,6 +1,6 @@
 const {test,expect}=require('@playwright/test'),fs=require('fs'),path=require('path');
-test('276 integrated changed flows: helpers, financing, planning, exports, recovery and bidirectional notification state',async({page,request})=>{
- test.setTimeout(180000);const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());await page.route('https://yjzgpspxvmimduuemxms.supabase.co/**',async route=>{const u=new URL(route.request().url()),auth=u.pathname.startsWith('/auth/v1/'),response=await route.fetch({url:(auth?'http://127.0.0.1:9999':'http://127.0.0.1:3001')+u.pathname.replace(auth?'/auth/v1':'/rest/v1','')+u.search});await route.fulfill({response});});
+test('276 integrated changed flows: helpers, financing, planning, exports, recovery and bidirectional notification state',async({page,request,browser})=>{
+ test.setTimeout(180000);const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());const routeBackend=async route=>{const u=new URL(route.request().url()),auth=u.pathname.startsWith('/auth/v1/'),response=await route.fetch({url:(auth?'http://127.0.0.1:9999':'http://127.0.0.1:3001')+u.pathname.replace(auth?'/auth/v1':'/rest/v1','')+u.search});await route.fulfill({response});};await page.route('https://yjzgpspxvmimduuemxms.supabase.co/**',routeBackend);
  const choose=async(selector,label)=>{const value=await page.locator(selector).locator('option').evaluateAll((options,label)=>options.find(o=>o.label.includes(label))?.value,label);if(!value)throw Error('Missing synthetic account '+label);await page.locator(selector).selectOption(value);};const click=async label=>{if(['Calendario','Flujo proyectado'].includes(label)){const more=page.locator('#navigation .desktop-more');if(await more.count()&&!await more.evaluate(el=>el.open))await more.locator('summary').click();}return page.getByRole('button',{name:label,exact:true}).click();},fill=(key,value)=>page.locator('#field-'+key).fill(String(value)),save=async()=>{await click('Guardar');try{
  const dialog=page.getByRole('dialog',{name:'Confirmar operación',exact:true});
  const form=page.locator('#editDialog');
@@ -110,6 +110,23 @@ test('276 integrated changed flows: helpers, financing, planning, exports, recov
  await menu('Estado de funcionamiento');await expect(page.locator('#content')).toContainText('Sin verificar');expect(await page.locator('#content a[href*="github.com"]').count()).toBe(0);
  // Only changed screens are checked at compact widths, without repeating the approved general battery.
  for(const width of [360,768,1366]){await page.setViewportSize({width,height:800});for(const label of ['Calendario','Flujo proyectado']){await click(label);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}}
+ // A new, independent mobile browser session must load the same persistent book.
+ const bookSnapshot=await page.evaluate(async()=>await MF_BOOK_SESSION.get('book'));
+ expect(bookSnapshot.payload.bank.events.some(event=>event.concept==='Operación reutilizable276')).toBe(true);
+ const mobile=await browser.newContext({viewport:{width:393,height:873},isMobile:true,hasTouch:true});
+ try{
+  const second=await mobile.newPage();
+  await second.route('https://yjzgpspxvmimduuemxms.supabase.co/**',routeBackend);
+  await second.goto('/');
+  await second.locator('#email').fill('synthetic-ui@example.invalid');
+  await second.locator('#password').fill('Synthetic+UI!123456');
+  await second.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  await expect(second.locator('#application')).toBeVisible();
+  await second.getByRole('button',{name:'Movimientos',exact:true}).click();
+  await expect(second.locator('#content')).toContainText('Operación reutilizable276');
+  expect(await second.evaluate(async()=>await MF_BOOK_SESSION.get('book'))).toEqual(bookSnapshot);
+  expect(await second.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }finally{await mobile.close();}
  await page.goto('/help-offline.html');await page.evaluate(()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('Offline help worker not ready')),8000))]));await page.context().setOffline(true);await page.reload();await page.getByRole('searchbox',{name:'Buscar en la ayuda'}).fill('Coomeva');await expect(page.locator('#help')).toContainText('Obligaciones simples y complejas');await page.context().setOffline(false);
  expect(errors).toEqual([]);
 });
