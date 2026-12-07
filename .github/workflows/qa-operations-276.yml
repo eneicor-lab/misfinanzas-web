@@ -1,7 +1,7 @@
 name: MisFinanzas276 financial operations and shared notification state
 on:
   push:
-    branches: [integration/misfinanzas-2.7.6, fix/acceptance-276-finance-ux]
+    branches: [integration/misfinanzas-2.7.6, fix/acceptance-276-finance-ux, fix/inc-mf-session-sync]
   workflow_dispatch:
 permissions:
   contents: read
@@ -66,7 +66,7 @@ jobs:
         with:
           node-version: '22'
       - name: Existing browser dependency for changed workflows only
-        if: contains(github.event.head_commit.message, '[focused-ui]')
+        if: contains(github.event.head_commit.message, '[focused-ui]') || contains(github.event.head_commit.message, '[handoff-qa]')
         run: npm install --ignore-scripts --no-audit --no-fund && command -v google-chrome && google-chrome --version
       - name: Exercise integrated UI with real isolated services
         env:
