@@ -13,6 +13,7 @@ test('real isolated Auth: reload, cancel handoff, then receive one Android movem
  const mobile=await mobileContext.newPage();
 
  async function attach(client){
+  await client.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
   await client.route('https://yjzgpspxvmimduuemxms.supabase.co/**',async route=>{
    const url=new URL(route.request().url());
    const auth=url.pathname.startsWith('/auth/v1/');
@@ -26,7 +27,7 @@ test('real isolated Auth: reload, cancel handoff, then receive one Android movem
   await client.goto('/');
  }
  async function submit(client){
-  await client.locator('#email').fill('synthetic-ui@example.invalid');
+  await client.locator('#email').fill('synthetic-ui@example.invalid',{timeout:10000});
   await client.locator('#password').fill('Synthetic+UI!123456');
   await client.locator('#signIn').click();
  }
