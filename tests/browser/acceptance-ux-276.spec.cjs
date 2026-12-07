@@ -73,6 +73,7 @@ test('Acceptance: internal hide dialog, beneficiary classification, TC in expens
  await expect(page.getByRole('button',{name:'Intereses y cuota de manejo'})).toBeVisible();
  if(mobile)await page.locator('#navigation').getByRole('button',{name:'Movimientos',exact:true}).click();
  else await page.locator('#navigation').getByRole('button',{name:'Movimientos',exact:true}).click();
+ if(mobile)await page.getByRole('button',{name:'Nuevo movimiento',exact:true}).click();
  await page.getByRole('button',{name:'Gasto',exact:true}).click();
  await page.locator('#field-from').selectOption({label:'Tarjeta de crédito · TC sintética'});
  await page.locator('#field-concept').fill('Compra TC sintética');
@@ -124,6 +125,7 @@ test('Acceptance: internal hide dialog, beneficiary classification, TC in expens
   await capture(slug);
  }
  await page.locator('#navigation').getByRole('button',{name:'Movimientos',exact:true}).click();
+ if(mobile)await page.getByRole('button',{name:'Nuevo movimiento',exact:true}).click();
  await page.getByRole('button',{name:'Transferencia',exact:true}).click();
  await page.locator('#field-from').selectOption('z');
  await page.locator('#field-to').selectOption('a');
