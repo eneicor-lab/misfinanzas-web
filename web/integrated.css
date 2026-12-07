@@ -230,3 +230,18 @@ header .brand-symbol {
 .dashboard-count > span:last-child { display:grid;gap:.15rem;overflow-wrap:anywhere; }
 .dashboard-count strong { font-size:1.2rem; }
 .dashboard-count-icon { display:grid;place-items:center;flex:0 0 2rem;height:2rem;background:#e5f2fb;border-radius:.7rem; }
+
+.android-movements { display:grid;gap:.5rem;min-width:0;margin-top:.65rem; }
+.android-movement-filters { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem; }
+.android-movement-filters button { padding:.45rem .15rem;font-size:.72rem;overflow-wrap:anywhere; }
+.android-movement-filters [aria-pressed="true"] { background:#075ba8;color:white; }
+.android-movement-list { background:#fff;border:1px solid var(--line);border-radius:.65rem;overflow:hidden; }
+.android-movement-list h2 { font-size:.8rem;margin:0;padding:.45rem .65rem;background:#eff4f8; }
+.android-movement { display:grid;grid-template-columns:1.85rem minmax(0,1fr) auto;gap:.45rem;align-items:center;padding:.55rem .65rem;border-bottom:1px solid var(--line); }
+.android-movement > span:nth-child(2) { display:grid;gap:.1rem;overflow-wrap:anywhere; }
+.android-movement > strong { white-space:nowrap;font-size:.85rem; }
+.android-movement small { color:#516577; }
+.android-movement-icon { display:grid;place-items:center;height:1.85rem;color:#1365ad;background:#e8f3fd;border-radius:50%; }
+.android-movement-icon svg { width:1.1rem;height:1.1rem; }
+.android-movement-income { color:#08753e; }.android-movement-expense { color:#b12537; }
+.android-movement details { grid-column:2/-1;font-size:.75rem; }

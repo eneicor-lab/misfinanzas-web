@@ -217,7 +217,64 @@ async function toggleAccountVisibility(id){const account=state().bank.accounts[i
 function accountDetail(id){let dialog=$('accountDetail');if(!dialog){dialog=el('dialog');dialog.id='accountDetail';document.body.append(dialog);}dialog.replaceChildren();const a=state().bank.accounts[id],history=state().bank.events.filter(e=>e.from===id||e.to===id||e.adjustedAccount===id).slice().reverse();dialog.append(el('h2',a.name),el('p','Compromisos próximos conocidos: '+money(MF_SAFETY.sum(coverageRows().filter(x=>x.accountId===id).map(x=>x.total-x.paid)))),el('p',(a.subtype==='cash'?'Efectivo':'Bancaria')+' · Saldo individual actual: '+money(MF_BANK.balance(state().bank,id))),el('p',a.hidden?'Cuenta oculta; consulta explícita de auditoría.':'El saldo no incluye cupos de tarjetas de crédito.'),table(['Fecha','Concepto','Importe'],history.map(e=>[e.date,e.concept,money(e.amount)])),button('Cerrar detalle',()=>dialog.close()));dialog.showModal();}
 function coverageRows(){return MF_ACCOUNT_COVERAGE.coverage(state().bank.accounts,balances(true),agendaRows().filter(x=>x.paid<x.total));}
 function renderAccounts(target){const bs=balances(true),projections=coverageRows(),accounts=manageHiddenAccounts?Object.values(state().bank.accounts):normalAccounts();target.append(actions(button('Nueva cuenta',addAccount),button(manageHiddenAccounts?'Volver a cuentas visibles':'Administrar cuentas ocultas',()=>{manageHiddenAccounts=!manageHiddenAccounts;render();},'secondary')),el('p','Total en cuentas visibles: '+money(MF_SAFETY.sum(normalAccounts().map(a=>bs[a.id])))+'. Dinero propio; no incluye cupos de tarjetas.'),el('p','Cobertura estimada a60días: compromisos conocidos, orden cronológico y, en la misma fecha, identificador estable. No incluye ingresos futuros no confirmados.'),table(['Cuenta','Tipo','Saldo individual','Comprometido / proyección60días','Preferencia / visibilidad','Acciones'],accounts.map(a=>[a.name,a.subtype==='cash'?'Efectivo':'Bancaria',money(bs[a.id]),money(MF_SAFETY.sum(projections.filter(x=>x.accountId===a.id).map(x=>x.total-x.paid)))+' / '+money(projections.filter(x=>x.accountId===a.id).at(-1)?.remaining??bs[a.id]),(a.hidden?'Oculta':a.defaultIncome&&a.defaultExpense?'Predeterminada para ingresos y gastos':a.defaultIncome?'Predeterminada para ingresos':a.defaultExpense?'Predeterminada para gastos':'Visible'),actions(button('Editar',()=>editAccount(a.id),'secondary'),button('Detalle',()=>accountDetail(a.id),'secondary'),button(a.hidden?'Desocultar':'Ocultar',()=>toggleAccountVisibility(a.id),'secondary'))])));}
-function renderMovements(target){if(auditAccount&&!state().bank.accounts[auditAccount]?.hidden)auditAccount='';const hidden=Object.values(state().bank.accounts).filter(a=>a.hidden);if(auditAccount){const label=el('label','Cuenta oculta para auditoría'),select=el('select');select.id='audit-account';select.setAttribute('aria-label','Cuenta oculta para auditoría');for(const a of hidden){const o=el('option',a.name);o.value=a.id;select.append(o);}select.value=auditAccount;select.onchange=()=>{auditAccount=select.value;render();};label.htmlFor=select.id;target.append(el('p','Consulta explícita de históricos. Estas cuentas no participan en las vistas habituales.'),label,select,button('Salir de auditoría',()=>{auditAccount='';render();},'secondary'));}else{target.append(actions(button('Ingreso',()=>movement('income')),button('Gasto',()=>movement('expense')),button('Transferencia',()=>movement('transfer'))));if(hidden.length)target.append(button('Consultar históricos de cuentas ocultas',()=>{auditAccount=hidden[0].id;render();},'secondary'));}const events=auditAccount?state().bank.events.filter(e=>e.from===auditAccount||e.to===auditAccount||e.adjustedAccount===auditAccount):ordinaryEvents(state().bank.events);target.append(table(['Fecha','Tipo y concepto','Origen / destino','Importe','Reutilizar'],events.slice().reverse().map(e=>[e.date,(e.financialClass==='opening_adjustment'?'Corrección de saldo':{income:'Ingreso',expense:'Gasto',transfer:'Transferencia'}[e.type])+' · '+e.concept,(state().bank.accounts[e.from]?.name||'—')+' → '+(state().bank.accounts[e.to]?.name||'—'),money(e.amount),!e.financialClass||['income','expense','transfer'].includes(e.financialClass)?actions(button('Duplicar',()=>movement(e.type,e),'secondary'),button('Guardar plantilla',()=>opsUI().template(e),'secondary')):'Operación vinculada; consultar módulo'])));}
+function renderMovements(target){if(auditAccount&&!state().bank.accounts[auditAccount]?.hidden)auditAccount='';const hidden=Object.values(state().bank.accounts).filter(a=>a.hidden);if(auditAccount){const label=el('label','Cuenta oculta para auditoría'),select=el('select');select.id='audit-account';select.setAttribute('aria-label','Cuenta oculta para auditoría');for(const a of hidden){const o=el('option',a.name);o.value=a.id;select.append(o);}select.value=auditAccount;select.onchange=()=>{auditAccount=select.value;render();};label.htmlFor=select.id;target.append(el('p','Consulta explícita de históricos. Estas cuentas no participan en las vistas habituales.'),label,select,button('Salir de auditoría',()=>{auditAccount='';render();},'secondary'));}else{target.append(actions(button('Ingreso',()=>movement('income')),button('Gasto',()=>movement('expense')),button('Transferencia',()=>movement('transfer'))));if(hidden.length)target.append(button('Consultar históricos de cuentas ocultas',()=>{auditAccount=hidden[0].id;render();},'secondary'));}const events=auditAccount?state().bank.events.filter(e=>e.from===auditAccount||e.to===auditAccount||e.adjustedAccount===auditAccount):ordinaryEvents(state().bank.events);if(window.MF_NATIVE&&!auditAccount){renderAndroidMovements(target,events);return;}target.append(table(['Fecha','Tipo y concepto','Origen / destino','Importe','Reutilizar'],events.slice().reverse().map(e=>[e.date,(e.financialClass==='opening_adjustment'?'Corrección de saldo':{income:'Ingreso',expense:'Gasto',transfer:'Transferencia'}[e.type])+' · '+e.concept,(state().bank.accounts[e.from]?.name||'—')+' → '+(state().bank.accounts[e.to]?.name||'—'),money(e.amount),!e.financialClass||['income','expense','transfer'].includes(e.financialClass)?actions(button('Duplicar',()=>movement(e.type,e),'secondary'),button('Guardar plantilla',()=>opsUI().template(e),'secondary')):'Operación vinculada; consultar módulo'])));}
+
+function renderAndroidMovements(target,events){
+ const panel=el('section',undefined,'android-movements');
+ const filters=el('div',undefined,'android-movement-filters');
+ const list=el('div',undefined,'android-movement-list');
+ const search=el('input');
+ search.type='search';
+ search.placeholder='Buscar movimiento…';
+ search.setAttribute('aria-label','Buscar movimiento');
+ const tabs=[['','Todos'],['income','Ingresos'],['expense','Gastos'],['transfer','Transferencias']];
+ let selection='';
+ const accounts=state().bank.accounts;
+ const indexed=events.slice().reverse().sort((a,b)=>b.date.localeCompare(a.date)).map(event=>{
+  const source=accounts[event.from]?.name,destination=accounts[event.to]?.name;
+  const detail=[event.category,source,destination].filter(Boolean).join(' · ');
+  const searchable=(event.concept+' '+detail).toLocaleLowerCase('es-CO');
+  return {event,detail,searchable};
+ });
+ function show(){
+  for(const tab of filters.querySelectorAll('button'))tab.setAttribute('aria-pressed',String(tab.dataset.type===selection));
+  const query=search.value.trim().toLocaleLowerCase('es-CO');
+  list.replaceChildren();
+  let previousDate;
+  for(const {event,detail,searchable} of indexed){
+   if(selection&&event.type!==selection||query&&!searchable.includes(query))continue;
+   if(previousDate!==event.date){
+    list.append(el('h2',event.date));
+    previousDate=event.date;
+   }
+   const item=el('article',undefined,'android-movement');
+   const icon=el('span',undefined,'android-movement-icon');
+   icon.append(menuIcon(event.type==='transfer'?'movements':event.type==='income'?'accounts':'credit'));
+   const description=el('span');
+   description.append(el('strong',event.concept),el('small',detail));
+   const sign=event.type==='expense'?'− ':event.type==='income'?'+ ':'';
+   const amount=el('strong',sign+money(event.amount),'android-movement-'+event.type);
+   item.append(icon,description,amount);
+   if(!event.financialClass||['income','expense','transfer'].includes(event.financialClass)){
+    const options=el('details');
+    options.append(el('summary','Opciones'),actions(button('Duplicar',()=>movement(event.type,event),'secondary'),
+     button('Guardar plantilla',()=>opsUI().template(event),'secondary')));
+    item.append(options);
+   }
+   list.append(item);
+  }
+  if(!list.childNodes.length)list.append(el('p','No hay movimientos para estos filtros.','empty'));
+ }
+ for(const [type,label] of tabs){
+  const tab=button(label,()=>{selection=type;show();},'secondary');
+  tab.dataset.type=type;
+  filters.append(tab);
+ }
+ search.addEventListener('input',show);
+ panel.append(filters,search,list);
+ target.append(panel);
+ show();
+}
 
 function identityHeader(){const u=session().user,name=u.name||'Mi cuenta',summary=$('userIdentity');summary.replaceChildren();const avatar=el('span',(u.name||u.email).split(/[\s@._-]+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase(),'user-avatar');avatar.style.backgroundColor=u.avatarColor;avatar.setAttribute('aria-hidden','true');summary.append(avatar,el('span',name));summary.title=u.email;}
 function editAccount(id){const account=state().bank.accounts[id],effective=account.opening+MF_SAFETY.sum((state().bank.openingAdjustments||[]).filter(a=>a.accountId===id).map(a=>a.delta))+MF_SAFETY.sum(state().bank.events.filter(e=>e.financialClass==='opening_adjustment'&&e.adjustedAccount===id).map(e=>e.type==='income'?e.amount:-e.amount));form('Editar cuenta',[field('name','Nombre','text',account.name),field('subtype','Tipo','select',account.subtype||'bank',[['bank','Bancaria'],['cash','Efectivo']]),field('opening','Saldo inicial COP','number',effective),field('defaultUse','Cuenta predeterminada para','select',account.defaultIncome&&account.defaultExpense?'both':account.defaultIncome?'income':account.defaultExpense?'expense':'none',[['none','Ninguna'],['income','Ingresos'],['expense','Gastos'],['both','Ingresos y gastos']]),{...field('reason','Motivo de la corrección de saldo','text',''),required:false}],async d=>{const name=d.name.trim();if(!name)throw Error('Indica el nombre');if(Object.values(state().bank.accounts).some(a=>a.id!==id&&a.name.trim().toLocaleLowerCase()===name.toLocaleLowerCase()))throw Error('Ya existe una cuenta con ese nombre');const correction=d.opening!==effective;if(correction&&d.reason.trim().length<15)throw Error('Explica el motivo de la corrección de saldo (al menos15caracteres)');if(correction&&!await confirmInside('Confirmar operación','Se conservarán el saldo original y los movimientos. Se registrará una corrección trazable del saldo inicial. ¿Continuar?'))return;const key=uid();await commit(s=>{const bank=clone(s.bank);bank.accounts[id]={...bank.accounts[id],name,subtype:d.subtype};if(bank.accounts[id].hidden&&d.defaultUse!=='none')throw Error('Desoculta la cuenta antes de usarla como predeterminada');for(const [key,use]of [['defaultIncome','income'],['defaultExpense','expense']]){if(d.defaultUse===use||d.defaultUse==='both')for(const a of Object.values(bank.accounts))a[key]=a.id===id;else bank.accounts[id][key]=false;}let next=E.replaceBank(s,bank);if(correction)next=E.adjustOpening(next,{id:key,key,accountId:id,target:d.opening,reason:d.reason.trim(),date:today()}).state;return next;});});}

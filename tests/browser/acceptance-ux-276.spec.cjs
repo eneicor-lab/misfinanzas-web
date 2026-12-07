@@ -124,6 +124,23 @@ test('Acceptance: internal hide dialog, beneficiary classification, TC in expens
   await capture(slug);
  }
  await page.locator('#navigation').getByRole('button',{name:'Movimientos',exact:true}).click();
+ await page.getByRole('button',{name:'Transferencia',exact:true}).click();
+ await page.locator('#field-from').selectOption('z');
+ await page.locator('#field-to').selectOption('a');
+ await page.locator('#field-amount').fill('200');
+ await page.locator('#field-concept').fill('Transferencia sintética de aceptación');
+ await page.locator('#saveRecord').click();
+ await expect(page.locator('#content')).toContainText('Transferencia sintética de aceptación');
+ if(mobile){
+  await page.getByRole('button',{name:'Gastos',exact:true}).click();
+  await expect(page.locator('.android-movement-list')).not.toContainText('Transferencia sintética de aceptación');
+  await page.getByRole('button',{name:'Transferencias',exact:true}).click();
+  const search=page.getByRole('searchbox',{name:'Buscar movimiento'});
+  await search.fill('sin resultado');
+  await expect(page.locator('.android-movement-list')).toContainText('No hay movimientos');
+  await search.fill('sintética de aceptación');
+  await expect(page.locator('.android-movement-list')).toContainText('Transferencia sintética de aceptación');
+ }
  await capture('movimientos');
  await page.locator('#navigation').getByRole('button',{name:'Planes',exact:true}).click();
  await capture('planes');
