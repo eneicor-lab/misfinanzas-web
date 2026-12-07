@@ -26,6 +26,12 @@ jobs:
         run: |
           mkdir -p evidence
           npx playwright test --config=playwright.config.cjs --project=desktop --project=mobile tests/browser/acceptance-ux-276.spec.cjs
+      - name: Preserve synthetic home screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: inicio-ux-${{ github.sha }}
+          path: evidence/inicio-*.png
+          retention-days: 7
       - name: Preserve failure traces only
         if: failure()
         uses: actions/upload-artifact@v4

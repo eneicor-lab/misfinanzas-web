@@ -25,6 +25,13 @@ test('Acceptance: internal hide dialog, beneficiary classification, TC in expens
  await page.locator('#password').fill('Synthetic+QA!12345');
  await page.locator('#signIn').click();
  await expect(page.locator('#application')).toBeVisible();
+ const header=page.locator('#application > header .identity');
+ if(!mobile){
+  await expect(header.locator('.brand-symbol')).toBeVisible();
+  await expect(header.getByText('MisFinanzas',{exact:false})).toBeVisible();
+ }
+ await page.screenshot({path:'evidence/inicio-'+test.info().project.name+'.png',fullPage:true});
+
  async function navigate(view,label){
   if(mobile){
    await page.locator('#navigation').getByRole('button',{name:'Más',exact:true}).click();

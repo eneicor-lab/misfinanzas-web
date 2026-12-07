@@ -194,3 +194,13 @@ html:not(.native-app) #navigation button[aria-current=page] svg{color:inherit;}
  html:not(.native-app) .dashboard-metrics .metric h2{font-size:.85rem;overflow-wrap:normal;word-break:normal;}
  html:not(.native-app) .dashboard-metrics .metric small{font-size:.73rem;line-height:1.2;}
 }
+
+/* Use the original bank symbol next to the visible wordmark in the web header. */
+header .brand-symbol {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  border: 1px solid #1bc4d0;
+  background: #112b49 url("brand-icon.png") no-repeat center 31% / 400%;
+}
