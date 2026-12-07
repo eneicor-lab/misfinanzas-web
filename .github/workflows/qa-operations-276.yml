@@ -88,6 +88,42 @@ jobs:
             evidence/
             test-results/
 
+  neg-integral:
+    if: contains(github.event.head_commit.message, '[deliver-apk]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate syntax and shared Android/web assets
+        run: |
+          set -euo pipefail
+          node --input-type=module --check < web/integrated.js
+          node --check web/operations-ui.js
+          node tools/check-assets.cjs
+      - name: Run established financial and scheduling contracts
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          npm install --ignore-scripts --no-audit --no-fund
+          npm test
+          npm run test:operations
+      - name: Run consolidated NEG browser journeys on desktop and mobile
+        run: |
+          npx playwright test --config=playwright.config.cjs --project=desktop --project=mobile tests/browser/acceptance-ux-276.spec.cjs tests/browser/unified-ledger.spec.cjs tests/browser/products.spec.cjs tests/browser/recurrence.spec.cjs tests/browser/planning.spec.cjs tests/browser/module-sync.spec.cjs tests/browser/book-sync.spec.cjs
+      - name: Save consolidated diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neg-integral-${{ github.sha }}
+          path: |
+            evidence/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
   native-compile:
     if: "github.ref_name == 'integration/misfinanzas-2.7.6' && !contains(github.event.head_commit.message, '[ui-only]') && !contains(github.event.head_commit.message, '[deliver-apk]')"
     runs-on: ubuntu-24.04
@@ -110,7 +146,7 @@ jobs:
       - run: gradle -p android :app:compileReleaseJavaWithJavac --no-daemon --no-configuration-cache
 
   signed-apk:
-    needs: [real-auth-finance]
+    needs: [real-auth-finance, neg-integral]
     if: contains(github.event.head_commit.message, '[deliver-apk]')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
