@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$UPGRADE_RUN" ]]; then
-            for candidate in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/qa-operations-276.yml/runs?status=success&per_page=25" --jq '.workflow_runs[].id'); do
+            for candidate in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs?status=success&per_page=60" --jq '.workflow_runs[] | select(.path == ".github/workflows/qa-operations-276.yml" or .path == ".github/workflows/qa-handoff-signed-upgrade.yml") | .id'); do
               candidate_sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate" --jq '.head_sha')"
               [[ "$candidate_sha" =~ ^[a-f0-9]{40}$ ]] || continue
               if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate/artifacts" --jq '.artifacts[] | select(.expired == false) | .name' | grep -Fxq upgrade-proof-276; then
@@ -66,11 +66,16 @@ jobs:
               select(.conclusion == "success" and .head_repository.full_name == $repo and
                 (.head_branch == "fix/acceptance-276-finance-ux" or .head_branch == "fix/inc-mf-session-sync") and
                 (.path == ".github/workflows/qa-signed-upgrade-276.yml" or
-                 .path == ".github/workflows/qa-operations-276.yml")) | .head_sha')"
+                 .path == ".github/workflows/qa-operations-276.yml" or
+                 .path == ".github/workflows/qa-handoff-signed-upgrade.yml")) | .head_sha')"
           proof="$RUNNER_TEMP/upgrade-proof"
           gh run download "$UPGRADE_RUN" --repo "$GITHUB_REPOSITORY" --name upgrade-proof-276 --dir "$proof"
           test -s "$proof/ANDROID_ENTRY_QA.txt"
-          run_id="$(jq -er --arg sha "$source_sha" 'select(.source == $sha) | .build' "$proof/UPGRADE.json")"
+          signed_sha="$(jq -er '.source | select(test("^[0-9a-f]{40}$"))' "$proof/UPGRADE.json")"
+          git fetch --no-tags --depth=1 origin "$source_sha" "$signed_sha"
+          git diff --exit-code "$source_sha" "$signed_sha" -- web android package.json index.html
+          source_sha="$signed_sha"
+          run_id="$(jq -er '.build' "$proof/UPGRADE.json")"
           dir="$RUNNER_TEMP/mf-signed-delivery"
           sdkmanager "build-tools;35.0.0"
           bash tools/prepare-signed-delivery-276.sh "$run_id" "$source_sha" "$dir"

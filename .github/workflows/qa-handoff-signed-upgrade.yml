@@ -1,0 +1,55 @@
+name: Verify upgrade using the signed incident APK
+on:
+  push:
+    branches: [fix/inc-mf-session-sync]
+    paths: ['.github/workflows/qa-handoff-signed-upgrade.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN: '47934753652'
+      SIGNED_SOURCE: 4e6d82be403aa7943f29596c4e020e8d0c905698
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Authenticate previously signed bits and compare application assets
+        run: |
+          sdkmanager 'build-tools;35.0.0'
+          bash tools/prepare-signed-delivery-276.sh "$BUILD_RUN" "$SIGNED_SOURCE" artifacts
+          printf '%s  %s\n' '924a378cfdab9815f56b9f3ed18580280526b92dfe0caf96d1ce970e7c44197f' artifacts/MisFinanzas-2.7.6-signed.apk | sha256sum -c -
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify update in place and app entry
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MF_PREVIOUS_APK_URL: https://github.com/eneicor-lab/misfinanzas-web/releases/download/v2.7.6-acceptance-d34494647b77/MisFinanzas-2.7.6-signed.apk
+          MF_PREVIOUS_APK_SHA256: f0e09d7d64a4992812f5ba4a87c67a814408b05d9f1364de6ead6841ffb7ecbf
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: true
+          script: python3 tools/qa-integrated-android-i.py
+      - name: Record the exact signed source and APK digest
+        run: |
+          jq -n --arg source "$SIGNED_SOURCE" --arg build "$BUILD_RUN" \
+            --arg sha256 "$(sha256sum artifacts/MisFinanzas-2.7.6-signed.apk | cut -d ' ' -f 1)" \
+            '{source:$source,build:$build,sha256:$sha256}' > artifacts/UPGRADE.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upgrade-proof-276
+          path: |
+            artifacts/ANDROID_ENTRY_QA.txt
+            artifacts/UPGRADE.json
+          if-no-files-found: error
