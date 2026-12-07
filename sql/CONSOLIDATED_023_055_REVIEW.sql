@@ -754,4 +754,397 @@ END $$;
 REVOKE ALL ON FUNCTION mf_next.reset_test_modules(bigint,text) FROM PUBLIC,anon,authenticated,service_role;
 
 
+
+-- SOURCE 047_candidate_multi_owner_enrollment.sql
+-- Candidate only: apply after 046 in isolated QA; never execute historical sole-owner bind scripts afterward.
+
+SET LOCAL lock_timeout='5s';
+LOCK TABLE mf_next.app_owner IN ACCESS EXCLUSIVE MODE;
+-- Preserve the identity that configured the technical backup before enabling invitations.
+CREATE TABLE IF NOT EXISTS mf_next.technical_backup_owner (
+ singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+ owner_id uuid NOT NULL REFERENCES auth.users(id)
+);
+ALTER TABLE mf_next.technical_backup_owner ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mf_next.technical_backup_owner FROM PUBLIC,anon,authenticated;
+INSERT INTO mf_next.technical_backup_owner(owner_id)
+ SELECT owner_id FROM mf_next.app_owner
+ WHERE (SELECT count(*) FROM mf_next.app_owner)=1
+ ON CONFLICT(singleton) DO NOTHING;
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM mf_next.technical_backup_owner) THEN
+  RAISE EXCEPTION 'Cannot establish original technical backup owner';
+ END IF;
+END $$;
+CREATE OR REPLACE FUNCTION mf_next.technical_backup_schedule()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT coalesce((SELECT m.payload->'backupSettings' FROM mf_next.technical_backup_owner a
+ JOIN mf_next.module_state m USING(owner_id) WHERE m.module='preferences'),'{}'::jsonb)
+$$;
+REVOKE ALL ON FUNCTION mf_next.technical_backup_schedule() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION mf_next.technical_backup_schedule() TO mf_backup;
+ALTER TABLE mf_next.app_owner DROP CONSTRAINT IF EXISTS app_owner_pkey;
+ALTER TABLE mf_next.app_owner DROP COLUMN IF EXISTS slot;
+ALTER TABLE mf_next.app_owner ADD PRIMARY KEY(owner_id);
+ALTER TABLE mf_next.app_owner ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mf_next.app_owner FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION mf_next.accept_private_invitation(p_invitation uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_owner uuid:=auth.uid(); v_email text; v_inv mf_next.access_invitation%ROWTYPE; cfg mf_next.access_capacity%ROWTYPE;
+BEGIN
+ IF v_owner IS NULL THEN RAISE EXCEPTION 'Not authorized' USING ERRCODE='42501'; END IF;
+ SELECT lower(email) INTO v_email FROM auth.users WHERE id=v_owner AND email_confirmed_at IS NOT NULL;
+ IF v_email IS NULL THEN RAISE EXCEPTION 'Verified email required' USING ERRCODE='42501'; END IF;
+ SELECT * INTO STRICT cfg FROM mf_next.access_capacity WHERE singleton FOR UPDATE;
+ SELECT * INTO v_inv FROM mf_next.access_invitation WHERE id=p_invitation FOR UPDATE;
+ IF NOT FOUND OR v_inv.email IS DISTINCT FROM v_email THEN RAISE EXCEPTION 'Invalid invitation' USING ERRCODE='42501'; END IF;
+ IF v_inv.state='accepted' AND v_inv.accepted_owner=v_owner THEN
+  RETURN EXISTS(SELECT 1 FROM mf_next.private_access WHERE owner_id=v_owner AND status='active') AND EXISTS(SELECT 1 FROM mf_next.app_owner WHERE owner_id=v_owner);
+ END IF;
+ IF v_inv.state<>'pending' OR v_inv.expires_at<=now() THEN RAISE EXCEPTION 'Invalid invitation' USING ERRCODE='42501'; END IF;
+ IF cfg.max_users IS NULL OR (SELECT count(*) FROM mf_next.private_access)>=cfg.max_users THEN RAISE EXCEPTION 'Capacity reached'; END IF;
+ IF EXISTS(SELECT 1 FROM mf_next.private_access WHERE owner_id=v_owner) THEN RAISE EXCEPTION 'Identity already enrolled'; END IF;
+ INSERT INTO mf_next.private_access(owner_id) VALUES(v_owner);
+ INSERT INTO mf_next.app_owner(owner_id) VALUES(v_owner);
+ UPDATE mf_next.access_invitation SET state='accepted',accepted_owner=v_owner,accepted_at=now() WHERE id=p_invitation;
+ RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION mf_next.accept_private_invitation(uuid) FROM PUBLIC,anon,authenticated;
+-- Keep RPC private until trusted invitation delivery and negative integration QA.
+
+
+
+-- SOURCE 048_candidate_financial_session_gate.sql
+-- Candidate: enforce session authorization on privileged financial persistence.
+
+DO $gate$
+DECLARE d text; anchor text := 'IF v_owner IS NULL THEN'; 
+BEGIN
+ SELECT pg_get_functiondef('mf_next.put_module_state(text,integer,jsonb)'::regprocedure) INTO STRICT d;
+ IF position('IF NOT mf_next.current_access_active() THEN' IN d)=0 THEN
+  IF position(anchor IN d)=0 THEN RAISE EXCEPTION 'Unexpected persistence definition'; END IF;
+  EXECUTE replace(d,anchor,'IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION ''Access denied'' USING ERRCODE=''42501''; END IF; '||anchor);
+ END IF;
+END $gate$;
+CREATE OR REPLACE FUNCTION mf_next.operations_contract() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT jsonb_build_object('version',1,'authorized',mf_next.current_access_active() AND EXISTS(SELECT 1 FROM mf_next.app_owner WHERE owner_id=auth.uid()),'loan_agreements',true)
+$$;
+REVOKE ALL ON FUNCTION mf_next.operations_contract() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION mf_next.operations_contract() TO authenticated;
+NOTIFY pgrst,'reload schema';
+
+
+
+-- SOURCE 049_candidate_retire_ownerless_backup_notice.sql
+-- Candidate: coordinate with technical backup workflow before deployment.
+-- Preserve backup execution and existing notifications; retire only ownerless reporting.
+
+CREATE OR REPLACE FUNCTION mf_next.report_backup_result(p_run bigint,p_attempt integer,p_result text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF session_user<>'mf_backup' THEN RAISE EXCEPTION 'Backup reporting not permitted' USING ERRCODE='42501'; END IF;
+ -- No personal notification may be inferred from a central technical backup.
+ RETURN false;
+END $$;
+REVOKE ALL ON FUNCTION mf_next.report_backup_result(bigint,integer,text) FROM PUBLIC,anon,authenticated;
+
+
+
+-- SOURCE 050_candidate_invitation_session_boundary.sql
+-- Candidate: enrollment boundary precedes ordinary private-access gate.
+
+DO $patch$
+DECLARE d text; anchor text := 'IF v_owner IS NULL THEN';
+BEGIN
+ SELECT pg_get_functiondef('mf_next.accept_private_invitation(uuid)'::regprocedure) INTO STRICT d;
+ IF position('FROM auth.sessions s' IN d)=0 THEN
+  IF position(anchor IN d)=0 THEN RAISE EXCEPTION 'Unexpected enrollment definition'; END IF;
+  EXECUTE replace(d,anchor,$gate$IF NOT EXISTS(
+   SELECT 1 FROM auth.sessions s WHERE s.user_id=v_owner
+   AND s.id::text=auth.jwt()->>'session_id'
+   AND (s.not_after IS NULL OR s.not_after>now())
+   AND NOT EXISTS(SELECT 1 FROM mf_next.revoked_session r WHERE r.owner_id=s.user_id AND r.session_id=s.id)
+  ) THEN RAISE EXCEPTION 'Invalid enrollment session' USING ERRCODE='42501'; END IF;
+ IF v_owner IS NULL THEN$gate$);
+ END IF;
+END $patch$;
+-- Client execution remains disabled until delivery and isolated negative tests pass.
+REVOKE ALL ON FUNCTION mf_next.accept_private_invitation(uuid) FROM PUBLIC,anon,authenticated;
+
+
+
+-- SOURCE 051_candidate_private_invitation_api.sql
+-- Candidate only. Install with the private invitation sender after isolated QA.
+
+DO $gate$
+DECLARE definition text;
+BEGIN
+ SELECT pg_get_functiondef('mf_next.reserve_invitation(text)'::regprocedure) INTO STRICT definition;
+ IF position('IF NOT mf_next.is_platform_admin() THEN' IN definition)>0 THEN
+  EXECUTE replace(definition,'IF NOT mf_next.is_platform_admin() THEN',
+    'IF NOT mf_next.is_platform_admin() OR auth.jwt()->>''aal'' IS DISTINCT FROM ''aal2'' THEN');
+ ELSIF position('aal2' IN definition)=0 THEN
+  RAISE EXCEPTION 'Unexpected invitation reservation definition';
+ END IF;
+END $gate$;
+GRANT EXECUTE ON FUNCTION mf_next.reserve_invitation(text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION mf_next.accept_my_private_invitation()
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_owner uuid:=auth.uid(); invitation uuid;
+BEGIN
+ SELECT i.id INTO invitation
+ FROM mf_next.access_invitation i
+ JOIN auth.users u ON lower(u.email)=i.email
+ WHERE u.id=v_owner AND u.email_confirmed_at IS NOT NULL
+   AND (i.state='pending' AND i.expires_at>now() OR i.state='accepted' AND i.accepted_owner=v_owner)
+ ORDER BY (i.state='accepted') DESC,i.created_at DESC
+ LIMIT 1;
+ IF invitation IS NULL THEN RAISE EXCEPTION 'Invalid invitation' USING ERRCODE='42501'; END IF;
+ RETURN mf_next.accept_private_invitation(invitation);
+END $$;
+REVOKE ALL ON FUNCTION mf_next.accept_my_private_invitation() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION mf_next.accept_my_private_invitation() TO authenticated;
+NOTIFY pgrst,'reload schema';
+
+
+
+-- SOURCE 052_candidate_enrolled_mfa_session_gate.sql
+-- Candidate only. Deploy together with the client password-plus-TOTP entry flow.
+
+DO $gate$
+DECLARE definition text; anchor text:='mf_next.private_access_active(auth.uid()) AND EXISTS(';
+BEGIN
+ SELECT pg_get_functiondef('mf_next.current_access_active()'::regprocedure) INTO STRICT definition;
+ IF position('FROM auth.mfa_factors' IN definition)=0 THEN
+  IF position(anchor IN definition)=0 THEN RAISE EXCEPTION 'Unexpected session gate'; END IF;
+  EXECUTE replace(definition,anchor,$policy$mf_next.private_access_active(auth.uid())
+   AND (auth.jwt()->>'aal'='aal2' OR NOT EXISTS(
+     SELECT 1 FROM auth.mfa_factors f WHERE f.user_id=auth.uid() AND f.status='verified'
+   )) AND EXISTS($policy$);
+ END IF;
+END $gate$;
+
+
+
+-- SOURCE 053_candidate_personal_drive_connection.sql
+-- Candidate. Apply with the personal Drive Edge service and its secret configuration.
+
+CREATE TABLE mf_next.personal_drive_oauth (
+ state_digest text PRIMARY KEY CHECK (state_digest ~ '^[0-9a-f]{64}$'),
+ owner_id uuid NOT NULL REFERENCES mf_next.private_access(owner_id),
+ session_id uuid NOT NULL,
+ expires_at timestamptz NOT NULL
+);
+CREATE TABLE mf_next.personal_drive_connection (
+ owner_id uuid PRIMARY KEY REFERENCES mf_next.private_access(owner_id),
+ sealed_refresh text NOT NULL,
+ connected_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE mf_next.personal_drive_oauth ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mf_next.personal_drive_connection ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mf_next.personal_drive_oauth,mf_next.personal_drive_connection FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE FUNCTION mf_next.begin_personal_drive(p_state_digest text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NOT mf_next.current_access_active() OR auth.jwt()->>'aal' IS DISTINCT FROM 'aal2' THEN
+  RAISE EXCEPTION 'Verified second factor required' USING ERRCODE='42501';
+ END IF;
+ INSERT INTO mf_next.personal_drive_oauth(state_digest,owner_id,session_id,expires_at)
+ VALUES(p_state_digest,auth.uid(),(auth.jwt()->>'session_id')::uuid,now()+interval '10 minutes');
+ RETURN true;
+END $$;
+
+CREATE FUNCTION mf_next.consume_personal_drive(p_state_digest text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE pending mf_next.personal_drive_oauth%ROWTYPE;
+BEGIN
+ DELETE FROM mf_next.personal_drive_oauth WHERE state_digest=p_state_digest RETURNING * INTO pending;
+ IF NOT FOUND OR pending.expires_at<=now() OR NOT mf_next.private_access_active(pending.owner_id)
+ OR NOT EXISTS(SELECT 1 FROM auth.sessions s WHERE s.id=pending.session_id AND s.user_id=pending.owner_id
+ AND (s.not_after IS NULL OR s.not_after>now())
+ AND NOT EXISTS(SELECT 1 FROM mf_next.revoked_session r WHERE r.owner_id=s.user_id AND r.session_id=s.id)) THEN
+  RETURN NULL;
+ END IF;
+ RETURN jsonb_build_object('owner',pending.owner_id,'session',pending.session_id);
+END $$;
+
+CREATE FUNCTION mf_next.save_personal_drive(p_owner uuid,p_session uuid,p_sealed_refresh text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NOT mf_next.private_access_active(p_owner) OR NOT EXISTS(SELECT 1 FROM auth.sessions s
+ WHERE s.user_id=p_owner AND s.id=p_session AND (s.not_after IS NULL OR s.not_after>now())
+ AND NOT EXISTS(SELECT 1 FROM mf_next.revoked_session r WHERE r.owner_id=s.user_id AND r.session_id=s.id)) THEN
+  RETURN false;
+ END IF;
+ INSERT INTO mf_next.personal_drive_connection(owner_id,sealed_refresh) VALUES(p_owner,p_sealed_refresh)
+ ON CONFLICT(owner_id) DO UPDATE SET sealed_refresh=excluded.sealed_refresh,connected_at=clock_timestamp();
+ RETURN true;
+END $$;
+
+CREATE FUNCTION mf_next.personal_drive_credentials(p_owner uuid)
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT sealed_refresh FROM mf_next.personal_drive_connection
+ WHERE owner_id=p_owner AND mf_next.private_access_active(p_owner)
+$$;
+
+CREATE FUNCTION mf_next.latest_personal_drive_receipt()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NOT mf_next.current_access_active() OR auth.jwt()->>'aal' IS DISTINCT FROM 'aal2' THEN
+  RAISE EXCEPTION 'Verified second factor required' USING ERRCODE='42501';
+ END IF;
+ RETURN (SELECT jsonb_build_object('owner',owner_id,'revision',revision,'objectId',object_id,'sha256',sha256)
+ FROM mf_next.personal_backup_receipt WHERE owner_id=auth.uid() ORDER BY revision DESC LIMIT 1);
+END $$;
+REVOKE ALL ON FUNCTION mf_next.latest_personal_drive_receipt() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION mf_next.latest_personal_drive_receipt() TO authenticated;
+
+REVOKE ALL ON FUNCTION mf_next.begin_personal_drive(text),mf_next.consume_personal_drive(text),
+ mf_next.save_personal_drive(uuid,uuid,text),mf_next.personal_drive_credentials(uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT USAGE ON SCHEMA mf_next TO service_role;
+GRANT EXECUTE ON FUNCTION mf_next.begin_personal_drive(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION mf_next.consume_personal_drive(text),mf_next.save_personal_drive(uuid,uuid,text),
+ mf_next.personal_drive_credentials(uuid),mf_next.personal_backup_snapshot(uuid),
+ mf_next.ack_personal_backup_revision(uuid,bigint,text,text) TO service_role;
+CREATE FUNCTION mf_next.personal_drive_due_owners()
+RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ WITH candidates AS (
+  SELECT d.owner_id, m.payload->'backupSettings' AS settings,
+   now() AT TIME ZONE 'America/Bogota' AS local_now
+  FROM mf_next.personal_drive_connection d
+  JOIN mf_next.personal_backup_revision r USING(owner_id)
+  LEFT JOIN mf_next.module_state m ON m.owner_id=d.owner_id AND m.module='preferences'
+  WHERE r.data_revision>r.backed_revision AND mf_next.private_access_active(d.owner_id)
+ )
+ SELECT owner_id FROM candidates
+ WHERE extract(hour FROM local_now)::text=coalesce(settings->>'hour','2')
+ AND CASE coalesce(settings->>'frequency','daily')
+  WHEN 'daily' THEN true
+  WHEN 'weekly' THEN (extract(isodow FROM local_now)-1)::text=coalesce(settings->>'weekday','0')
+  WHEN 'monthly' THEN extract(day FROM local_now)=least(
+   CASE WHEN settings->>'monthday' ~ '^([1-9]|[12][0-9]|3[01])$' THEN (settings->>'monthday')::integer ELSE 1 END,
+   extract(day FROM date_trunc('month',local_now)+interval '1 month - 1 day'))
+  ELSE false END
+$$;
+REVOKE ALL ON FUNCTION mf_next.personal_drive_due_owners() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION mf_next.personal_drive_due_owners() TO service_role;
+NOTIFY pgrst,'reload schema';
+
+
+
+-- SOURCE 054_candidate_personal_devices.sql
+-- Candidate: long-lived installation credential, linked only from an MFA session.
+
+CREATE TABLE mf_next.personal_device (
+ owner_id uuid NOT NULL REFERENCES mf_next.private_access(owner_id),
+ id uuid NOT NULL DEFAULT gen_random_uuid(),
+ credential_digest bytea NOT NULL CHECK(octet_length(credential_digest)=32),
+ label text NOT NULL CHECK(length(label) BETWEEN 1 AND 80),
+ platform text NOT NULL CHECK(platform IN ('web','android')),
+ last_seen timestamptz NOT NULL DEFAULT clock_timestamp(),
+ revoked_at timestamptz,
+ PRIMARY KEY(owner_id,id),
+ UNIQUE(owner_id,credential_digest)
+);
+CREATE TABLE mf_next.personal_device_session (
+ owner_id uuid NOT NULL,
+ device_id uuid NOT NULL,
+ session_id uuid NOT NULL,
+ PRIMARY KEY(owner_id,session_id),
+ FOREIGN KEY(owner_id,device_id) REFERENCES mf_next.personal_device(owner_id,id)
+);
+ALTER TABLE mf_next.personal_device ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mf_next.personal_device_session ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mf_next.personal_device,mf_next.personal_device_session FROM PUBLIC,anon,authenticated;
+
+CREATE FUNCTION mf_next.bind_personal_device(p_credential text,p_label text,p_platform text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_owner uuid:=auth.uid(); v_session uuid:=(auth.jwt()->>'session_id')::uuid;
+ v_digest bytea; v_device uuid; v_revoked timestamptz;
+ v_new boolean:=false; v_payload jsonb; v_revision integer;
+BEGIN
+ IF NOT mf_next.current_access_active() OR auth.jwt()->>'aal' IS DISTINCT FROM 'aal2' THEN
+  RAISE EXCEPTION 'Verified second factor required' USING ERRCODE='42501';
+ END IF;
+ IF p_credential IS NULL OR p_credential !~ '^[a-f0-9]{64}$' THEN
+  RAISE EXCEPTION 'Invalid installation credential';
+ END IF;
+ v_digest:=sha256(convert_to(p_credential,'UTF8'));
+ SELECT id,revoked_at INTO v_device,v_revoked FROM mf_next.personal_device
+ WHERE owner_id=v_owner AND credential_digest=v_digest FOR UPDATE;
+ IF v_revoked IS NOT NULL THEN RAISE EXCEPTION 'Device revoked' USING ERRCODE='42501'; END IF;
+ IF v_device IS NULL THEN
+  IF p_label IS NULL OR p_platform IS NULL THEN RETURN NULL; END IF;
+  INSERT INTO mf_next.personal_device(owner_id,credential_digest,label,platform)
+   VALUES(v_owner,v_digest,btrim(p_label),p_platform)
+   ON CONFLICT(owner_id,credential_digest) DO NOTHING;
+  v_new:=FOUND;
+  SELECT id,revoked_at INTO STRICT v_device,v_revoked FROM mf_next.personal_device
+   WHERE owner_id=v_owner AND credential_digest=v_digest FOR UPDATE;
+  IF v_revoked IS NOT NULL THEN RAISE EXCEPTION 'Device revoked' USING ERRCODE='42501'; END IF;
+ END IF;
+ INSERT INTO mf_next.personal_device_session(owner_id,device_id,session_id) VALUES(v_owner,v_device,v_session)
+ ON CONFLICT(owner_id,session_id) DO NOTHING;
+ IF NOT EXISTS(SELECT 1 FROM mf_next.personal_device_session WHERE owner_id=v_owner AND session_id=v_session AND device_id=v_device) THEN
+  RAISE EXCEPTION 'Session already assigned to another device' USING ERRCODE='42501';
+ END IF;
+ UPDATE mf_next.personal_device SET last_seen=clock_timestamp() WHERE owner_id=v_owner AND id=v_device;
+ IF v_new THEN
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_owner::text||':notifications',0));
+  SELECT payload,revision INTO v_payload,v_revision FROM mf_next.module_state
+   WHERE owner_id=v_owner AND module='notifications' FOR UPDATE;
+  v_payload:=coalesce(v_payload,'[]'::jsonb)||jsonb_build_array(jsonb_build_object(
+   'id','security:device:'||v_device,'title','Se autorizó un dispositivo nuevo',
+   'createdAt',clock_timestamp(),'read',false,'readAt',NULL,'module','security','kind','critical',
+   'active',true,'attentionPending',true));
+  IF jsonb_array_length(v_payload)>5000 OR octet_length(v_payload::text)>1048576 THEN
+   RAISE EXCEPTION 'Notification state capacity reached';
+  END IF;
+  INSERT INTO mf_next.module_state(owner_id,module,revision,payload)
+   VALUES(v_owner,'notifications',coalesce(v_revision,0)+1,v_payload)
+   ON CONFLICT(owner_id,module) DO UPDATE SET revision=excluded.revision,payload=excluded.payload,updated_at=now();
+ END IF;
+ RETURN v_device;
+END $$;
+
+CREATE FUNCTION mf_next.list_personal_devices()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION 'Access denied' USING ERRCODE='42501'; END IF;
+ RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('id',d.id,'label',d.label,'platform',d.platform,
+ 'lastSeen',d.last_seen,'revoked',d.revoked_at IS NOT NULL,'current',EXISTS(
+ SELECT 1 FROM mf_next.personal_device_session s WHERE s.owner_id=d.owner_id AND s.device_id=d.id
+ AND s.session_id::text=auth.jwt()->>'session_id')) ORDER BY d.last_seen DESC)
+ FROM mf_next.personal_device d WHERE d.owner_id=auth.uid()),'[]'::jsonb);
+END $$;
+
+CREATE FUNCTION mf_next.revoke_personal_device(p_device uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_owner uuid:=auth.uid();
+BEGIN
+ IF NOT mf_next.current_access_active() OR auth.jwt()->>'aal' IS DISTINCT FROM 'aal2' THEN
+  RAISE EXCEPTION 'Verified second factor required' USING ERRCODE='42501';
+ END IF;
+ IF EXISTS(SELECT 1 FROM mf_next.personal_device_session WHERE owner_id=v_owner AND device_id=p_device
+ AND session_id::text=auth.jwt()->>'session_id') THEN RETURN false; END IF;
+ UPDATE mf_next.personal_device SET revoked_at=coalesce(revoked_at,clock_timestamp())
+ WHERE owner_id=v_owner AND id=p_device;
+ IF NOT FOUND THEN RETURN false; END IF;
+ INSERT INTO mf_next.revoked_session(owner_id,session_id)
+ SELECT owner_id,session_id FROM mf_next.personal_device_session WHERE owner_id=v_owner AND device_id=p_device
+ ON CONFLICT DO NOTHING;
+ RETURN true;
+END $$;
+
+REVOKE ALL ON FUNCTION mf_next.bind_personal_device(text,text,text),mf_next.list_personal_devices(),
+ mf_next.revoke_personal_device(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION mf_next.bind_personal_device(text,text,text),mf_next.list_personal_devices(),
+ mf_next.revoke_personal_device(uuid),mf_next.personal_session_inventory(),
+ mf_next.label_current_session(text,text),mf_next.revoke_personal_session(uuid) TO authenticated;
+NOTIFY pgrst,'reload schema';
+
+
 ROLLBACK;
