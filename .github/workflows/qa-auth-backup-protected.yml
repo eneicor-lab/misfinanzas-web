@@ -9,7 +9,18 @@ concurrency:
   group: protected-mf-auth-archive
   cancel-in-progress: false
 jobs:
+  isolated-code-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile protected Auth backup and source snapshot without private access
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/backup_auth_protected.py tools/backup_snapshot.py
+          echo 'PASS protected Auth archive code syntax; no secrets or hosted data accessed'
   protected-auth:
+    needs: isolated-code-preflight
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[auth-archive]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
