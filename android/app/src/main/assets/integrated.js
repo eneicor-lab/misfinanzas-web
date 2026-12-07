@@ -52,7 +52,32 @@ async function biometricEntry(){
 function renderBiometricSettings(target){if(!window.MF_BIO)return;target.append(el('h2','Huella dactilar'),el('p',bioEnabled?'Activada en este dispositivo. Siempre puedes usar tu contraseña.':bioAvailable?'Opcional: activar después de ingresar con correo y contraseña.':'Configura una huella en los ajustes de Android para activar esta opción.'));if(bioEnabled)target.append(button('Desactivar huella',async()=>{await clearBiometric();render();},'secondary'));else if(bioAvailable)target.append(button('Activar huella',async()=>{if(!passwordAuthenticated)throw Error('Primero vuelve a ingresar con tu contraseña vigente');await api.verifySession();const grant={...await vault.deviceGrant(session().owner),...api.biometricGrant()};await bioRequest('enroll',grant);bioEnabled=true;bioControls();render();}));}
 if(window.MF_BIO){MF_BIO.onmessage=event=>{try{const d=JSON.parse(event.data),item=bioPending.get(d.id);if(!item)return;clearTimeout(item.timer);bioPending.delete(d.id);d.error?item.reject(Error(d.error)):item.resolve(d);}catch{}};}
 
-const api=MF_SESSION_CLIENT.create({base:config.url,key:config.publicKey,onRefresh:()=>{if(bioEnabled)void saveBiometric().catch(()=>clearBiometric());},onClose:()=>{nativeRegisteredEpoch=null;nativeStateEnabled=false;if(window.MF_NATIVE)void nativeRequest('clearState').catch(()=>{});void clearBiometric();ready=false;vault.lock();wipeDialogs();$('content').replaceChildren();$('application').hidden=true;if(!closingSession){$('access').hidden=false;$('loginForm').hidden=false;}} });
+const tabSessionKey='mf_encrypted_tab_session_v1';
+function discardTabSession(){try{sessionStorage.removeItem(tabSessionKey);}catch{}}
+function retainTabSession(){
+ if(window.MF_NATIVE||!vault.unlocked)return;
+ try{sessionStorage.setItem(tabSessionKey,vault.sealTabSession(api.biometricGrant()));}catch{}
+}
+async function recoverTabSession(email,password){
+ if(window.MF_NATIVE||!vault.exists)return false;
+ let sealed;
+ try{sealed=sessionStorage.getItem(tabSessionKey);}catch{return false;}
+ if(!sealed)return false;
+ await vault.unlock(password,{authenticated:true});
+ try{
+  const grant=vault.openTabSession(sealed);
+  if(grant.email?.toLowerCase()!==email.toLowerCase()){vault.lock();return false;}
+  await api.resumeBiometric(grant);
+  await vault.bindOwner(session().owner);
+  retainTabSession();
+  return true;
+ }catch(error){
+  vault.lock();
+  discardTabSession();
+  throw error;
+ }
+}
+const api=MF_SESSION_CLIENT.create({base:config.url,key:config.publicKey,onRefresh:()=>{retainTabSession();if(bioEnabled)void saveBiometric().catch(()=>clearBiometric());},onClose:()=>{discardTabSession();nativeRegisteredEpoch=null;nativeStateEnabled=false;if(window.MF_NATIVE)void nativeRequest('clearState').catch(()=>{});void clearBiometric();ready=false;vault.lock();wipeDialogs();$('content').replaceChildren();$('application').hidden=true;if(!closingSession){$('access').hidden=false;$('loginForm').hidden=false;}} });
 const session=()=>api.session();
 let recoveredRows=null;const transport={...api,get:name=>{if(recoveredRows?.has(name)){const row=recoveredRows.get(name);recoveredRows.delete(name);return Promise.resolve(row);}return api.get(name);}};
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);if(cls)x.className=cls;return x;}
@@ -825,10 +850,10 @@ function confirmLoginSecondFactor({verify,recover}){
  });
 }
 async function enterWithCurrentPassword(email,password){
- ready=false;await api.login(email,password,confirmLoginSecondFactor);await clearBiometric();passwordAuthenticated=true;
+ ready=false;if(await recoverTabSession(email,password)){passwordAuthenticated=true;recoveredRows=null;await initialize();return;}await api.login(email,password,confirmLoginSecondFactor,()=>confirmInside('Sesión en otro dispositivo','Si continúas, se cerrará la sesión anterior. Los movimientos que aún estén pendientes seguirán cifrados en ese dispositivo. ¿Cerrar la sesión anterior y continuar?', 'Cerrar y continuar'));await clearBiometric();passwordAuthenticated=true;
  if(vault.unlocked)vault.lock();
  const opened=await openCurrentAccess({api,vault,password,validators,checkBook:state=>E.check(state)});
- recoveredRows=opened.rows||null;await initialize();
+ recoveredRows=opened.rows||null;await initialize();retainTabSession();
  if(opened.recovered){$('connection').textContent='Información compartida recuperada. La copia cifrada anterior se conserva intacta, incluidos posibles cambios no enviados.';}
 }
 $('loginForm').onsubmit=async event=>{event.preventDefault();if(closingSession||authenticating)return;authenticating=true;$('signIn').disabled=true;$('accessStatus').textContent='Abriendo tu información.';const password=$('password').value;try{await enterWithCurrentPassword($('email').value.trim(),password);if(ready&&invitedEmail===session().user.email){invitedEmail=undefined;navigate('setup');}$('accessStatus').textContent='';}catch(e){ready=false;vault.lock();$('application').hidden=true;$('access').hidden=false;$('accessStatus').textContent=e.message;}finally{resetPassword($('password'));$('signIn').disabled=false;authenticating=false;}};
@@ -846,7 +871,8 @@ setInterval(()=>{if(ready&&!locked&&Date.now()-activity>(read('preferences').idl
 async function refreshShared(){if(!ready||locked||refreshingShared||busy||$('editDialog').open||window.MF_RELEASE_LOCKED||navigator.onLine===false)return;refreshingShared=true;try{await api.verifySession();await recoverRestoredCatalog();await queueSync().catch(()=>{});hydrating=true;if(!dirty.has('book'))await bookSync.pull({replaceLocal:true});for(const name of Object.keys(KEYS))if(!dirty.has(name))await moduleSync.pull(name,{replaceLocal:true});reconcileNotifications();render();void nativeReminderRefresh();}catch(e){$('connection').textContent='Se conserva la información local. '+e.message;if(e.name==='BookSyncConflict'||e.name==='SyncConflict')$('connection').append(button('Conservar copia y recuperar información compartida',resolveConflict,'secondary'));}finally{hydrating=false;refreshingShared=false;}}
 async function resolveConflict(){if(!confirm('Se descargará una copia cifrada de los cambios locales antes de recuperar la información compartida. Los cambios locales pendientes no se enviarán automáticamente. ¿Continuar?'))return;await backup();hydrating=true;try{await bookSync.pull({replaceLocal:true});dirty.delete('book');for(const name of Object.keys(KEYS)){await moduleSync.pull(name,{replaceLocal:true});dirty.delete(name);}storage.setItem('mf_integrated_pending',JSON.stringify([...dirty]));render();$('connection').textContent='Información compartida recuperada; la copia local previa se conserva.';}finally{hydrating=false;}}
 window.addEventListener('online',()=>void refreshShared());window.addEventListener('offline',()=>{$('connection').textContent='Sin conexión. Los cambios se conservan cifrados y pendientes de envío.';});document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshShared();});setInterval(()=>{if(!document.hidden)void refreshShared();},60000);
-window.addEventListener('pagehide',()=>{if(window.MF_BIO&&(bioEnabled||nativeStateEnabled))return;void api.logout().catch(()=>{});window.dispatchEvent(new Event('mf:auth-closed'));});
+window.addEventListener('pagehide',()=>{vault.lock();});
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 const nativePending=new Map();let nativeRegisteredEpoch=null,nativeRegistering=null,nativeStateEnabled=false,nativeRouting=false;
 window.MF_DEVICE_REQUEST=(type,extra)=>nativeRequest(type,extra);function nativeRequest(type,extra={}){if(!window.MF_NATIVE)return Promise.reject(Error('Esta opción requiere Android'));return new Promise((resolve,reject)=>{const id=uid(),timer=setTimeout(()=>{nativePending.delete(id);reject(Error('Android no respondió. Puedes seguir usando los avisos internos.'));},type==='downloadFinish'?180000:20000);nativePending.set(id,{resolve,reject,timer});MF_NATIVE.postMessage(JSON.stringify({id,type,...extra}));});}
 function renderOperationalStatus(target){const info=JSON.parse(storage.getItem('mf_operational_evidence')||'{}'),prefs=read('preferences'),next=MF_STATUS.next(prefs.backupSettings);target.append(el('p','Conexión: '+(navigator.onLine===false?'Sin red':'Red disponible; no equivale a sincronización confirmada')),el('p','Última sincronización confirmada: '+(storage.getItem('mf_last_confirmed_sync')||'Sin evidencia en este dispositivo')),el('p','Módulos con cambios pendientes: '+dirty.size),el('p','Acciones de avisos pendientes: '+(JSON.parse(storage.getItem('mf_notification_pending_intents')||'[]').length)),el('p','Último respaldo remoto exitoso: '+(info.backupSuccess?.at||'Sin verificar')),el('p','Ventana de respaldo programada: '+(next||'Sin determinar')+'; no confirma su ejecución'),el('p','Versión instalada: 2.7.6 · Publicada verificada: '+(info.publishedVersion||'Sin consultar')),el('p','Último fallo de respaldo comprobado: '+(info.backupFailure?.at||'Sin evidencia de fallo')),button('Actualizar evidencia de respaldo y versión',async()=>{await MF_STATUS.check(storage);render();}),button('Consultar ayuda de sincronización',()=>MF_HELP.contextual('',{topicId:'estado'}),'secondary'));}

@@ -14,7 +14,7 @@
    }finally{clearTimeout(timer);}
   }
   function accept(d){if(!d?.access_token||!d.user?.id||!d.user.email_confirmed_at)throw Error('Se requiere una cuenta con correo verificado');return {access:d.access_token,refresh:d.refresh_token,user:d.user,expires:Date.now()+Math.max(0,Number(d.expires_in||3600))*1000};}
-  async function login(email,password,confirmSecondFactor){
+  async function login(email,password,confirmSecondFactor,confirmSessionChange){
    const started=++epoch;current=null;
    const data=await raw('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
    if(epoch!==started)throw Error('Acceso descartado: la sesión cambió');
@@ -35,12 +35,32 @@
       recover:proof=>startEmergencyRecovery(proof,started),
      });
     }
+    await claimSession(confirmSessionChange);
     await verifySession();
    }catch(error){
     if(epoch===started)await logout().catch(()=>{});
     throw error;
    }
    onReady(session());return session();
+  }
+  async function claimSession(confirmChange){
+   const started=epoch,token=await access();
+   const claim=previous=>raw('/rest/v1/rpc/claim_application_session',{method:'POST',
+    headers:profile,token,body:{p_expected:previous}});
+   let result;
+   try{result=await claim(null);}
+   catch(error){
+    // During rollout the previous database may not expose the new RPC yet.
+    if(error.status===404&&['PGRST202','42883'].includes(error.code))return;
+    throw error;
+   }
+   if(epoch!==started)throw Error('La sesión cambió');
+   if(result?.status==='occupied'){
+    if(!confirmChange||!await confirmChange())throw Error('Ingreso cancelado. La sesión anterior sigue activa.');
+    if(epoch!==started)throw Error('La sesión cambió');
+    result=await claim(result.previous);
+   }
+   if(epoch!==started||result?.status!=='active')throw Error('La sesión anterior cambió. Inicia sesión de nuevo.');
   }
   async function startEmergencyRecovery(code,started){
    if(!/^[0-9a-f]{64}$/.test(code)||epoch!==started)throw Error('Revisa el código de recuperación');
@@ -68,8 +88,8 @@
   async function authorized(path,options={}){const started=epoch,token=await access();if(path!=='/rest/v1/rpc/current_access_active'){const active=await raw('/rest/v1/rpc/current_access_active',{headers:profile,token});if(started!==epoch)throw Error('La sesión cambió');if(active!==true){current=null;epoch++;onClose();throw Object.assign(Error('Acceso no autorizado o suspendido'),{status:403});}}const data=await raw(path,{...options,token});if(started!==epoch)throw Error('Respuesta descartada: la sesión cambió');return data;}
   async function logout(){const old=current;current=null;epoch++;onClose();if(old?.access)await raw('/auth/v1/logout?scope=local',{method:'POST',token:old.access});}
   async function verifySession(){try{const user=await authorized('/auth/v1/user');if(!user?.email_confirmed_at||user.id!==current?.user.id)throw Object.assign(Error('La sesión ya no corresponde al titular'),{status:401});if(await authorized('/rest/v1/rpc/current_access_active',{headers:profile})!==true)throw Object.assign(Error('Acceso no autorizado o suspendido'),{status:403});return session();}catch(error){if([401,403,404].includes(error.status)){current=null;epoch++;onClose();}throw error;}}
-  function biometricGrant(){if(!current?.refresh||!current.user.updated_at)throw Error('Inicia sesión con contraseña antes de activar la huella');return {refresh:current.refresh,stamp:current.user.updated_at,owner:base+':'+current.user.id};}
-  async function resumeBiometric(grant){const started=++epoch;current=null;const data=await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:grant.refresh}}),next=accept(data);if(started!==epoch)throw Error('La sesión cambió');if(!grant.owner||base+':'+next.user.id!==grant.owner||!grant.stamp||next.user.updated_at!==grant.stamp){await raw('/auth/v1/logout?scope=local',{method:'POST',token:next.access}).catch(()=>{});throw Error('El acceso con huella requiere tu contraseña vigente');}current=next;try{await verifySession();}catch(e){current=null;epoch++;throw e;}onReady(session());return session();}
+  function biometricGrant(){if(!current?.refresh||!current.user.updated_at)throw Error('Inicia sesión con contraseña antes de activar la huella');return {refresh:current.refresh,stamp:current.user.updated_at,email:current.user.email,owner:base+':'+current.user.id};}
+  async function resumeBiometric(grant){const started=++epoch;current=null;const data=await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:grant.refresh}}),next=accept(data);if(started!==epoch)throw Error('La sesión cambió');if(!grant.owner||base+':'+next.user.id!==grant.owner||!grant.stamp||next.user.updated_at!==grant.stamp){await raw('/auth/v1/logout?scope=local',{method:'POST',token:next.access}).catch(()=>{});throw Error('El acceso con huella requiere tu contraseña vigente');}current=next;try{await claimSession();await verifySession();}catch(e){current=null;epoch++;throw e;}onReady(session());return session();}
   const allowed=new Set(['book','catalogs','planning','reminders','preferences','notifications']);
   async function get(name){if(!allowed.has(name))throw Error('Módulo inválido');const rows=await authorized('/rest/v1/rpc/get_module_state?p_module='+encodeURIComponent(name),{headers:profile});if(!Array.isArray(rows)||rows.length>1)throw Error('Respuesta inválida');return rows[0]||null;}
   const contract=()=>authorized('/rest/v1/rpc/book_sync_contract',{headers:profile});
