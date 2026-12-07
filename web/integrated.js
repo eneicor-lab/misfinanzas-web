@@ -544,8 +544,35 @@ async function initialize(newLocalKey){await transitionReady;storage=vault.stora
  try{await recoverRestoredCatalog();if(!dirty.has('book'))await bookSync.pull({replaceLocal:true});for(const name of Object.keys(KEYS)){if(name==='notifications'||!dirty.has(name))await moduleSync.pull(name,{replaceLocal:true});if(storage.getItem(KEYS[name])===null)storage.setItem(KEYS[name],JSON.stringify(defaults[name]()));}}finally{hydrating=false;}
  if(JSON.parse(storage.getItem('mf_notification_pending_intents')||'[]').length){dirty.add('notifications');storage.setItem('mf_integrated_pending',JSON.stringify([...dirty]));}ready=true;window.MF_RELEASE_LOCKED=receipt?.test_mode===true&&receipt.phase!=='testing';identityHeader();$('application').hidden=false;$('access').hidden=true;activity=Date.now();if(!window.MF_RELEASE_LOCKED)reconcileNotifications();render();await queueSync();void nativeReminderRefresh();window.dispatchEvent(new Event('mf:auth-ready'));
 }
+function confirmLoginSecondFactor(verify){
+ return new Promise((resolve,reject)=>{
+  const dialog=el('dialog'),form=el('form'),input=el('input'),label=el('label','Código de tu aplicación de autenticación');
+  const status=el('p'),submit=el('button','Verificar código');
+  let verified=false;
+  dialog.setAttribute('aria-label','Verificar segundo factor');
+  status.setAttribute('role','status');
+  input.required=true;input.inputMode='numeric';input.autocomplete='one-time-code';input.pattern='[0-9]{6}';
+  label.append(input);
+  form.append(label,submit,button('Cancelar',()=>dialog.close(),'secondary'),status);
+  dialog.append(el('h2','Verificar segundo factor'),form);
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(submit.disabled)return;
+   submit.disabled=true;
+   try{await verify(input.value);verified=true;if(dialog.open)dialog.close();}
+   catch(error){status.textContent=error.message;}
+   finally{input.value='';submit.disabled=false;}
+  };
+  dialog.addEventListener('close',()=>{
+   dialog.remove();
+   if(verified)resolve();
+   else reject(Error('Verificación del segundo factor cancelada'));
+  },{once:true});
+  document.body.append(dialog);dialog.showModal();
+ });
+}
 async function enterWithCurrentPassword(email,password){
- ready=false;await api.login(email,password);await clearBiometric();passwordAuthenticated=true;
+ ready=false;await api.login(email,password,confirmLoginSecondFactor);await clearBiometric();passwordAuthenticated=true;
  if(vault.unlocked)vault.lock();
  const opened=await openCurrentAccess({api,vault,password,validators,checkBook:state=>E.check(state)});
  recoveredRows=opened.rows||null;await initialize();

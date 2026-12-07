@@ -79,7 +79,7 @@ GRANT EXECUTE ON FUNCTION mf_next.release_admin(uuid,text,jsonb) TO authenticate
 SQL
  pg -d postgres -c 'CREATE ROLE mf_backup NOLOGIN'
  pg -d postgres -f /sql/023_backup_notification_result.sql
- for f in sql/0{23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51}_candidate_*.sql; do
+ for f in sql/0{23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52}_candidate_*.sql; do
   echo "Applying $f"
   pg -d postgres -f "/$f"
  done
@@ -165,6 +165,9 @@ INSERT INTO mf_next.platform_admin(owner_id) SELECT owner_id FROM mf_next.app_ow
 UPDATE mf_next.access_capacity SET max_users=2,invitation_minutes=30 WHERE singleton;
 SQL
   node --experimental-strip-types tests/invitation-delivery-real.cjs
+ fi
+ if [[ "$MF_COMMIT_MESSAGE" == *"[device-qa]"* ]]; then
+  MF_DEVICE_RELOGIN=1 node tests/session-totp-real.cjs
  fi
  exit
 fi

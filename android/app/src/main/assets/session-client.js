@@ -14,7 +14,26 @@
    }finally{clearTimeout(timer);}
   }
   function accept(d){if(!d?.access_token||!d.user?.id||!d.user.email_confirmed_at)throw Error('Se requiere una cuenta con correo verificado');return {access:d.access_token,refresh:d.refresh_token,user:d.user,expires:Date.now()+Math.max(0,Number(d.expires_in||3600))*1000};}
-  async function login(email,password){const started=++epoch;current=null;const data=await raw('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});if(epoch!==started)throw Error('Acceso descartado: la sesión cambió');current=accept(data);try{await verifySession();}catch(e){if(epoch===started){current=null;epoch++;onClose();}throw e;}onReady(session());return session();}
+  async function login(email,password,confirmSecondFactor){
+   const started=++epoch;current=null;
+   const data=await raw('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
+   if(epoch!==started)throw Error('Acceso descartado: la sesión cambió');
+   current=accept(data);
+   try{
+    const user=await raw('/auth/v1/user',{token:current.access});
+    if(epoch!==started||user?.id!==current?.user.id)throw Error('La sesión cambió');
+    const factor=(user.factors||[]).find(item=>item.factor_type==='totp'&&item.status==='verified');
+    if(factor){
+     if(!confirmSecondFactor)throw Error('Se requiere verificar el segundo factor');
+     await confirmSecondFactor(code=>verifyTotp(factor.id,code,true));
+    }
+    await verifySession();
+   }catch(error){
+    if(epoch===started)await logout().catch(()=>{});
+    throw error;
+   }
+   onReady(session());return session();
+  }
   async function access(){if(!current)throw Error('Inicia sesión');if(current.expires>Date.now()+60000)return current.access;
    if(!refreshing){const started=epoch,token=current.refresh;refreshing=(async()=>{try{const data=await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:token}});if(epoch!==started)throw Error('La sesión cambió');current=accept(data);onRefresh();return current.access;}catch(e){if(epoch===started){current=null;epoch++;onClose();}throw e;}finally{refreshing=null;}})();}return refreshing;
   }
@@ -60,23 +79,27 @@
    if(!enrollment?.id||!enrollment.totp?.secret)throw Error('No se pudo configurar el segundo factor');
    return {id:enrollment.id,secret:enrollment.totp.secret};
   }
-  async function verifyTotp(id,code){
+  async function verifyTotp(id,code,pendingLogin=false){
    if(!/^[0-9]{6}$/.test(code))throw Error('Introduce los seis dígitos de tu aplicación de autenticación');
    const started=epoch,owner=session().user.id,path='/auth/v1/factors/'+encodeURIComponent(id);
-   const challenge=await authorized(path+'/challenge',{method:'POST',body:{}});
+   const post=(suffix,body)=>pendingLogin?
+    raw(path+suffix,{method:'POST',body,token:current.access}):
+    authorized(path+suffix,{method:'POST',body});
+   const challenge=await post('/challenge',{});
    if(!challenge?.id||epoch!==started)throw Error('No se pudo verificar el segundo factor');
-   const result=await authorized(path+'/verify',{method:'POST',body:{challenge_id:challenge.id,code}});
+   const result=await post('/verify',{challenge_id:challenge.id,code});
+   if(epoch!==started)throw Error('La sesión cambió');
    const next=accept(result.user?result:{...result,user:current.user});
    if(epoch!==started||next.user.id!==owner||!next.refresh)throw Error('La sesión cambió');
    current=next;
-   onRefresh();
+   if(!pendingLogin)onRefresh();
   }
   async function cancelTotpEnrollment(id){
    const factor=(await totpFactors()).find(f=>f.id===id&&f.status==='unverified');
    if(factor)await authorized('/auth/v1/factors/'+encodeURIComponent(id),{method:'DELETE'});
   }
   return Object.freeze({
-   prepareTotp,verifyTotp,cancelTotpEnrollment,acceptInvitation,
+   prepareTotp,verifyTotp:(id,code)=>verifyTotp(id,code),cancelTotpEnrollment,acceptInvitation,
    sendPrivateInvitation:email=>authorized('/functions/v1/misfinanzas-invite',{method:'POST',body:{email}}),
    adminTestStatus:()=>authorized('/rest/v1/rpc/admin_test_status',{headers:profile}),
    adminSetTestActive:active=>authorized('/rest/v1/rpc/admin_set_test_active',{
