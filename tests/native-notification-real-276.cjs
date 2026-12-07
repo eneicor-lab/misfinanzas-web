@@ -20,7 +20,9 @@ async function webState(patch){const row=(await rpc('get_module_state',{p_module
  instrument('apply',response,1);
  instrument('apply',response,1);
  adb('install','-r','artifacts/MisFinanzas-2.7.6-signed.apk');
- instrument('apply',response,1);
+ // Observe the real package-replacement receiver from outside the app.
+ // Launching instrumentation here force-stops the package and races that broadcast.
+ await waitForAndroid(() => adb('shell','cmd','notification','list').includes(hash),'native reminder after same-signer update');
  adb('reboot');
  adb('wait-for-device');
  await waitForAndroid(() => adb('shell','getprop','sys.boot_completed').trim()==='1','boot completion');
