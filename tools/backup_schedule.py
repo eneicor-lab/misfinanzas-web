@@ -14,8 +14,16 @@ def due(value,now):
     return local.hour==c['hour'] and (c['frequency']=='daily' or c['frequency']=='weekly' and local.weekday()==c['weekday'] or c['frequency']=='monthly' and local.day==min(c['monthday'],calendar.monthrange(local.year,local.month)[1]))
 if __name__=='__main__':
     # Only operational settings, no names, balances, identities or session material.
-    query="SELECT coalesce((SELECT payload->'backupSettings' FROM mf_next.module_state m JOIN mf_next.app_owner a USING(owner_id) WHERE module='preferences'),'{}'::jsonb)::text;"
-    result=subprocess.run(['psql','-X','-qAt','-w','-v','ON_ERROR_STOP=1','-c',query],capture_output=True,text=True,timeout=25)
+    query=r"""
+SELECT to_regprocedure('mf_next.technical_backup_schedule()') IS NOT NULL AS has_technical_schedule \gset
+\if :has_technical_schedule
+SELECT mf_next.technical_backup_schedule()::text;
+\else
+SELECT coalesce((SELECT payload->'backupSettings' FROM mf_next.module_state m
+JOIN mf_next.app_owner a USING(owner_id) WHERE module='preferences'),'{}'::jsonb)::text;
+\endif
+"""
+    result=subprocess.run(['psql','-X','-qAt','-w','-v','ON_ERROR_STOP=1','-f','-'],input=query,capture_output=True,text=True,timeout=25)
     if result.returncode:raise SystemExit('Backup schedule could not be read with the existing restricted TLS connection; no permissions were changed')
     config=settings(json.loads(result.stdout.strip()))
     force=os.environ.get('GITHUB_EVENT_NAME')=='workflow_dispatch' or '[backup-candidate-verify]' in os.environ.get('MF_COMMIT_MESSAGE','')

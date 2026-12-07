@@ -2,6 +2,29 @@
 BEGIN;
 SET LOCAL lock_timeout='5s';
 LOCK TABLE mf_next.app_owner IN ACCESS EXCLUSIVE MODE;
+-- Preserve the identity that configured the technical backup before enabling invitations.
+CREATE TABLE IF NOT EXISTS mf_next.technical_backup_owner (
+ singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+ owner_id uuid NOT NULL REFERENCES auth.users(id)
+);
+ALTER TABLE mf_next.technical_backup_owner ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mf_next.technical_backup_owner FROM PUBLIC,anon,authenticated;
+INSERT INTO mf_next.technical_backup_owner(owner_id)
+ SELECT owner_id FROM mf_next.app_owner
+ WHERE (SELECT count(*) FROM mf_next.app_owner)=1
+ ON CONFLICT(singleton) DO NOTHING;
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM mf_next.technical_backup_owner) THEN
+  RAISE EXCEPTION 'Cannot establish original technical backup owner';
+ END IF;
+END $$;
+CREATE OR REPLACE FUNCTION mf_next.technical_backup_schedule()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT coalesce((SELECT m.payload->'backupSettings' FROM mf_next.technical_backup_owner a
+ JOIN mf_next.module_state m USING(owner_id) WHERE m.module='preferences'),'{}'::jsonb)
+$$;
+REVOKE ALL ON FUNCTION mf_next.technical_backup_schedule() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION mf_next.technical_backup_schedule() TO mf_backup;
 ALTER TABLE mf_next.app_owner DROP CONSTRAINT IF EXISTS app_owner_pkey;
 ALTER TABLE mf_next.app_owner DROP COLUMN IF EXISTS slot;
 ALTER TABLE mf_next.app_owner ADD PRIMARY KEY(owner_id);

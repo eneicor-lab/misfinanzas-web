@@ -128,7 +128,15 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM mf_next.module_state WHERE owner_id=b AND module='preferences' AND payload->>'qa'='second') THEN RAISE EXCEPTION 'Second owner write missing'; END IF;
  IF EXISTS(SELECT 1 FROM mf_next.module_state WHERE owner_id=a AND payload->>'qa'='second') THEN RAISE EXCEPTION 'Cross-owner write'; END IF;
  INSERT INTO mf_next.module_state(owner_id,module,revision,payload)
- VALUES(a,'preferences',1,'{"qa":"first"}'::jsonb);
+ VALUES(a,'preferences',1,'{"qa":"first","backupSettings":{"hour":4}}'::jsonb);
+ SET LOCAL ROLE mf_backup;
+ IF mf_next.technical_backup_schedule()->>'hour' IS DISTINCT FROM '4' THEN
+  RAISE EXCEPTION 'Technical schedule did not preserve original owner';
+ END IF;
+ RESET ROLE;
+ IF has_function_privilege('authenticated','mf_next.technical_backup_schedule()','execute') THEN
+  RAISE EXCEPTION 'Technical backup schedule exposed to client roles';
+ END IF;
  SET LOCAL ROLE authenticated;
  IF NOT EXISTS(SELECT 1 FROM mf_next.get_module_state('preferences') WHERE payload->>'qa'='second') THEN
   RAISE EXCEPTION 'Authenticated owner cannot read own preferences';
