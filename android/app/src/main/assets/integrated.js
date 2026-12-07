@@ -67,7 +67,7 @@ async function recoverTabSession(email,password){
  try{
   const grant=vault.openTabSession(sealed);
   if(grant.email?.toLowerCase()!==email.toLowerCase()){vault.lock();return false;}
-  await api.resumeBiometric(grant);
+  await api.resumeTab(grant);
   await vault.bindOwner(session().owner);
   retainTabSession();
   return true;
