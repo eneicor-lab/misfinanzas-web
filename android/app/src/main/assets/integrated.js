@@ -587,6 +587,7 @@ function renderPersistentDevices(target){
  target.append(panel);
 }
 function renderTestAdministration(target){
+ if(window.MF_NATIVE)return;
  const owner=session().owner;
  const panel=el('section');
  const current=()=>panel.isConnected&&ready&&!locked&&session().owner===owner;
@@ -627,14 +628,12 @@ function renderTestAdministration(target){
  void api.isPlatformAdmin().then(admin=>{
   if(admin!==true||!target.isConnected||view!=='security'||!ready||locked||session().owner!==owner)return;
   target.append(panel);
-  if(!window.MF_NATIVE){
-   const accessPanel=el('section');
-   accessPanel.append(el('h2','Invitaciones privadas'),button('Enviar invitación',()=>form('Invitación privada',[field('email','Correo de la persona invitada','email')],async data=>{
-    if((await api.sendPrivateInvitation(data.email))?.sent!==true)throw Error('El envío no se confirmó');
-    tell('Invitación enviada');
-   }),'secondary'));
-   target.append(accessPanel);
-  }
+  const accessPanel=el('section');
+  accessPanel.append(el('h2','Invitaciones privadas'),button('Enviar invitación',()=>form('Invitación privada',[field('email','Correo de la persona invitada','email')],async data=>{
+   if((await api.sendPrivateInvitation(data.email))?.sent!==true)throw Error('El envío no se confirmó');
+   tell('Invitación enviada');
+  }),'secondary'));
+  target.append(accessPanel);
   return load();
  }).catch(()=>{});
 }

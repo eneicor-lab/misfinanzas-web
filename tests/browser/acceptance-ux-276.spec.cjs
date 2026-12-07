@@ -220,6 +220,8 @@ test('Active session rejects operations after suspension',async({page})=>{
  });
 
 for(const admin of [false,true])test(`Permanent test account controls: administrator=${admin}`,async({page})=>{
+ const native=test.info().project.name==='mobile';
+ if(native)await page.addInitScript(()=>{window.MF_NATIVE={postMessage(raw){const {id}=JSON.parse(raw);queueMicrotask(()=>window.MF_NATIVE.onmessage({data:JSON.stringify({id})}));}};});
  const owner='11111111-1111-4111-8111-111111111111';
  let state='active';
  let reads=0;
@@ -256,7 +258,7 @@ for(const admin of [false,true])test(`Permanent test account controls: administr
  await page.locator('#userIdentity').click();
  await page.locator('#userMenu').getByRole('button',{name:'Seguridad y acceso'}).click();
  await expect(page.locator('#pageTitle')).toHaveText('Seguridad y acceso');
- if(!admin){
+ if(!admin||native){
   await expect(page.getByRole('heading',{name:'Usuario permanente de pruebas'})).toHaveCount(0);
   expect(reads).toBe(0);
   expect(mutations).toEqual([]);
