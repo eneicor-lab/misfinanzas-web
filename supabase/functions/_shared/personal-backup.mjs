@@ -77,3 +77,11 @@ export async function readVerifiedBackup({owner, receipt, key, storage}) {
   validateSnapshot(snapshot, owner, revision);
   return snapshot;
 }
+
+// Use the internal pending-snapshot RPC so active owners without changes do not touch Drive.
+export async function backupIfChanged({owner, loadPending, key, storage, acknowledge}) {
+  const snapshot = await loadPending(owner);
+  if (snapshot === null) return {status:'unchanged'};
+  const receipt = await writeVerifiedBackup({owner, revision:snapshot.revision, snapshot, key, storage, acknowledge});
+  return {status:'verified', receipt};
+}

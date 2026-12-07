@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {personalDrive, readVerifiedBackup, writeVerifiedBackup} from '../supabase/functions/_shared/personal-backup.mjs';
+import {backupIfChanged, personalDrive, readVerifiedBackup, writeVerifiedBackup} from '../supabase/functions/_shared/personal-backup.mjs';
 
 const owner = '11111111-1111-4111-8111-111111111111';
 const revision = 7;
@@ -39,3 +39,9 @@ const drive = personalDrive('synthetic',async (url, options)=>{
 assert.equal(await drive.upload(stored),'test-object');
 assert.deepEqual(await drive.download('test-object'),stored);
 console.log('PASS encrypted Drive backup, verified readback, owner/revision binding and rejection of damaged content');
+
+assert.deepEqual(await backupIfChanged({owner,loadPending:async requestedOwner=>{
+  assert.equal(requestedOwner,owner);
+  return null;
+},key,storage:undefined,acknowledge}),{status:'unchanged'});
+assert.equal(confirmations,1);
