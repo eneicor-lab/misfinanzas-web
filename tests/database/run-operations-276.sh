@@ -205,8 +205,10 @@ BEGIN
   RAISE EXCEPTION 'Incorrect recovery code accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
- IF mf_next.begin_emergency_recovery(repeat('d',64))->>'owner' IS DISTINCT FROM b::text
- OR NOT mf_next.emergency_recovery_pending() OR mf_next.current_access_active() THEN
+ IF mf_next.begin_emergency_recovery(repeat('d',64))->>'owner' IS DISTINCT FROM b::text THEN
+  RAISE EXCEPTION 'Recovery began for the wrong identity';
+ END IF;
+ IF NOT mf_next.emergency_recovery_pending() OR mf_next.current_access_active() THEN
   RAISE EXCEPTION 'Recovery session was granted access without a replacement factor';
  END IF;
  RESET ROLE;
