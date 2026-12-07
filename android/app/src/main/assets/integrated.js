@@ -500,6 +500,14 @@ function renderTestAdministration(target){
  void api.isPlatformAdmin().then(admin=>{
   if(admin!==true||!target.isConnected||view!=='security'||!ready||locked||session().owner!==owner)return;
   target.append(panel);
+  if(!window.MF_NATIVE){
+   const accessPanel=el('section');
+   accessPanel.append(el('h2','Invitaciones privadas'),button('Enviar invitación',()=>form('Invitación privada',[field('email','Correo de la persona invitada','email')],async data=>{
+    if((await api.sendPrivateInvitation(data.email))?.sent!==true)throw Error('El envío no se confirmó');
+    tell('Invitación enviada');
+   }),'secondary'));
+   target.append(accessPanel);
+  }
   return load();
  }).catch(()=>{});
 }
@@ -543,7 +551,7 @@ async function enterWithCurrentPassword(email,password){
  recoveredRows=opened.rows||null;await initialize();
  if(opened.recovered){$('connection').textContent='Información compartida recuperada. La copia cifrada anterior se conserva intacta, incluidos posibles cambios no enviados.';}
 }
-$('loginForm').onsubmit=async event=>{event.preventDefault();if(closingSession||authenticating)return;authenticating=true;$('signIn').disabled=true;$('accessStatus').textContent='Abriendo tu información.';const password=$('password').value;try{await enterWithCurrentPassword($('email').value.trim(),password);$('accessStatus').textContent='';}catch(e){ready=false;vault.lock();$('application').hidden=true;$('access').hidden=false;$('accessStatus').textContent=e.message;}finally{resetPassword($('password'));$('signIn').disabled=false;authenticating=false;}};
+$('loginForm').onsubmit=async event=>{event.preventDefault();if(closingSession||authenticating)return;authenticating=true;$('signIn').disabled=true;$('accessStatus').textContent='Abriendo tu información.';const password=$('password').value;try{await enterWithCurrentPassword($('email').value.trim(),password);if(ready&&invitedEmail===session().user.email){invitedEmail=undefined;navigate('setup');}$('accessStatus').textContent='';}catch(e){ready=false;vault.lock();$('application').hidden=true;$('access').hidden=false;$('accessStatus').textContent=e.message;}finally{resetPassword($('password'));$('signIn').disabled=false;authenticating=false;}};
 $('recover').onclick=async()=>{try{const email=$('email').value.trim();if(!$('email').checkValidity()||!email)throw Error('Indica primero tu correo');await api.recover(email);$('accessStatus').textContent='Si el correo está registrado, recibirás instrucciones de recuperación.';}catch(e){$('accessStatus').textContent=e.message;}};
 function wipeDialogs(){$('userMenu').open=false;nativeMore.open=false;for(const dialog of document.querySelectorAll('dialog'))if(dialog.open)dialog.close();for(const input of document.querySelectorAll('input[type=password], .password-entry input'))resetPassword(input);$('editFields').replaceChildren();}
 async function lock(){if(!ready||locked)return;locked=true;vault.lock();wipeDialogs();$('content').replaceChildren();$('application').hidden=true;resetPassword($('unlockKey'));$('unlockError').textContent='';$('lockDialog').showModal();}
@@ -569,6 +577,24 @@ window.addEventListener('mf:native-notice',()=>void consumeNativeRoute());
 function nativeNoticeTest(){const rows=read('notifications');rows.push({id:'test:'+uid(),title:'Notificación de prueba de MisFinanzas',nativeType:'test',module:'notifications',read:false,readAt:null,createdAt:new Date().toISOString()});save('notifications',rows);queueSync().then(()=>nativeReminderRefresh()).then(()=>tell('Prueba guardada y solicitada a Android. Verifica la recepción; el sistema puede retrasarla.')).catch(e=>tell(e.message,true));}
 for(const [v,label]of [['search','Buscar información'],['setup','Configuración inicial'],['exports','Exportar información'],['status','Estado de funcionamiento']])$('userMenu').querySelector('.menu').append(button(label,()=>navigate(v),'secondary'));
 const accessHelp=el('a','Consultar ayuda sin iniciar sesión');accessHelp.href='help-offline.html';$('access').append(accessHelp);if('serviceWorker'in navigator&&location.hostname!=='appassets.androidplatform.net')navigator.serviceWorker.register('help-sw.js').catch(()=>{});
+let invitedEmail;
+function handleInvitationLink(){
+ if(new URLSearchParams(location.hash.slice(1)).get('type')!=='invite')return;
+ const fragment=location.hash;
+ history.replaceState(null,'',location.pathname+location.search);
+ if(ready){tell('Cierra sesión y vuelve a abrir la invitación.',true);return;}
+ form('Aceptar invitación privada',[
+  field('newPassword','Nueva contraseña','password',''),
+  field('confirmPassword','Confirmar nueva contraseña','password','')
+ ],async data=>{
+  if(data.newPassword!==data.confirmPassword)throw Error('Las contraseñas no coinciden');
+  invitedEmail=await api.acceptInvitation(fragment,data.newPassword);
+  $('email').value=invitedEmail;
+  $('accessStatus').textContent='Invitación aceptada. Inicia sesión para configurar tus finanzas.';
+ });
+}
+window.addEventListener('hashchange',handleInvitationLink);
+handleInvitationLink();
 function handleRecoveryLink(){if(new URLSearchParams(location.hash.replace(/^#/,'' )).get('type')!=='recovery')return;const fragment=location.hash;history.replaceState(null,'',location.pathname+location.search);form('Recuperar contraseña',[field('newPassword','Nueva contraseña','password',''),field('confirmPassword','Confirmar nueva contraseña','password','')],async d=>{if(d.newPassword!==d.confirmPassword)throw Error('Las contraseñas no coinciden');await api.recoverPassword(fragment,d.newPassword);closingSession=true;$('loginForm').hidden=true;try{await api.logout();}catch{}finally{closingSession=false;$('loginForm').hidden=false;$('access').hidden=false;}$('editFields').replaceChildren();$('accessStatus').textContent='Contraseña actualizada. Inicia sesión. Se usará únicamente tu contraseña vigente; cualquier copia cifrada anterior se conservará sin borrarla.';});}
 window.addEventListener('hashchange',handleRecoveryLink);handleRecoveryLink();
 // Install the existing transition only after this document owns the shared session and vault.

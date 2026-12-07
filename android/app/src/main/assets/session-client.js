@@ -33,6 +33,19 @@
   async function verifyFinal(email,password){const original=session();if(!email||!password)throw Error('Introduce las credenciales definitivas para verificar el acceso');const d=accept(await raw('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}}));if(epoch!==original.epoch)throw Error('La sesión cambió');if(d.user.email.toLowerCase()!==email.toLowerCase())throw Error('Usa la cuenta definitiva reservada');if(d.user.id===current.user.id){const receipt=await releaseStatus();if(receipt.phase!=='cleaned'||receipt.final_owner!==d.user.id)throw Error('Usa la cuenta definitiva reservada');}return d.access;}
   const revokeFinal=token=>raw('/auth/v1/logout?scope=local',{method:'POST',token}).catch(()=>{});
   async function recoverPassword(fragment,password){if(!root.MF_SAFETY.strongPassword(password))throw Error('Usa al menos 12 caracteres con mayúsculas, minúsculas, números y símbolos');const params=new URLSearchParams(fragment.replace(/^#/,''));if(params.get('type')!=='recovery'||!params.get('access_token'))throw Error('El enlace de recuperación no es válido');const token=params.get('access_token');const user=await raw('/auth/v1/user',{token});if(!user?.id||!user.email_confirmed_at)throw Error('La cuenta debe estar verificada');await raw('/auth/v1/user',{method:'PUT',body:{password},token});await revokeFinal(token);}
+  async function acceptInvitation(fragment,password){
+   if(!root.MF_SAFETY.strongPassword(password))throw Error('Usa al menos 12 caracteres con mayúsculas, minúsculas, números y símbolos');
+   const params=new URLSearchParams(fragment.replace(/^#/,''));
+   const token=params.get('access_token');
+   if(params.get('type')!=='invite'||!token)throw Error('La invitación no es válida');
+   const user=await raw('/auth/v1/user',{token});
+   if(!user?.id||!user.email_confirmed_at)throw Error('La invitación requiere un correo verificado');
+   await raw('/auth/v1/user',{method:'PUT',body:{password},token});
+   const accepted=await raw('/rest/v1/rpc/accept_my_private_invitation',{method:'POST',body:{},headers:profile,token});
+   if(accepted!==true)throw Error('La invitación no está disponible');
+   await revokeFinal(token);
+   return user.email;
+  }
   async function updateProfile(name,avatarColor){if(typeof name!=='string'||name.trim().length<2||name.length>100||!/^#[a-f0-9]{6}$/i.test(avatarColor))throw Error('Revisa tu nombre y avatar');const user=await authorized('/auth/v1/user',{method:'PUT',body:{data:{full_name:name.trim(),avatar_color:avatarColor}}});if(user?.id!==current?.user.id)throw Error('El perfil no corresponde a esta sesión');current.user=user;onRefresh();return session();}
   async function totpFactors(){
    const user=await authorized('/auth/v1/user');
@@ -63,7 +76,8 @@
    if(factor)await authorized('/auth/v1/factors/'+encodeURIComponent(id),{method:'DELETE'});
   }
   return Object.freeze({
-   prepareTotp,verifyTotp,cancelTotpEnrollment,
+   prepareTotp,verifyTotp,cancelTotpEnrollment,acceptInvitation,
+   sendPrivateInvitation:email=>authorized('/functions/v1/misfinanzas-invite',{method:'POST',body:{email}}),
    adminTestStatus:()=>authorized('/rest/v1/rpc/admin_test_status',{headers:profile}),
    adminSetTestActive:active=>authorized('/rest/v1/rpc/admin_set_test_active',{
     method:'POST',headers:profile,body:{p_active:active}

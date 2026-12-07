@@ -79,7 +79,7 @@ GRANT EXECUTE ON FUNCTION mf_next.release_admin(uuid,text,jsonb) TO authenticate
 SQL
  pg -d postgres -c 'CREATE ROLE mf_backup NOLOGIN'
  pg -d postgres -f /sql/023_backup_notification_result.sql
- for f in sql/0{23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50}_candidate_*.sql; do
+ for f in sql/0{23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51}_candidate_*.sql; do
   echo "Applying $f"
   pg -d postgres -f "/$f"
  done
@@ -104,6 +104,13 @@ BEGIN
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'session_id',sid)::text,true);
  IF mf_next.current_access_active() THEN RAISE EXCEPTION 'Uninvited identity authorized'; END IF;
  IF (mf_next.operations_contract()->>'authorized')::boolean THEN RAISE EXCEPTION 'Uninvited financial contract authorized'; END IF;
+ SET LOCAL ROLE authenticated;
+ BEGIN
+  PERFORM mf_next.accept_my_private_invitation();
+  RAISE EXCEPTION 'Enrollment without an invitation accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ RESET ROLE;
  BEGIN
   PERFORM mf_next.put_module_state('preferences',0,'{}'::jsonb);
   RAISE EXCEPTION 'Uninvited write accepted';
@@ -112,7 +119,9 @@ BEGIN
  INSERT INTO mf_next.platform_admin(owner_id) VALUES(a) ON CONFLICT DO NOTHING;
  UPDATE mf_next.access_capacity SET max_users=2,invitation_minutes=30 WHERE singleton;
  INSERT INTO mf_next.access_invitation(email,created_by,expires_at) VALUES(lower(mail),a,now()+interval '30 minutes') RETURNING id INTO inv;
- IF NOT mf_next.accept_private_invitation(inv) THEN RAISE EXCEPTION 'Enrollment failed'; END IF;
+ SET LOCAL ROLE authenticated;
+ IF NOT mf_next.accept_my_private_invitation() THEN RAISE EXCEPTION 'Enrollment failed'; END IF;
+ RESET ROLE;
  IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION 'Enrolled identity denied'; END IF;
  IF NOT mf_next.accept_private_invitation(inv) THEN RAISE EXCEPTION 'Enrollment retry failed'; END IF;
  PERFORM mf_next.put_module_state('preferences',0,'{"qa":"second"}'::jsonb);
