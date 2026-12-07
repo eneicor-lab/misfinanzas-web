@@ -49,9 +49,14 @@ jobs:
           set -euo pipefail
           if [[ -z "$UPGRADE_RUN" ]]; then
             for candidate in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/qa-operations-276.yml/runs?branch=fix/acceptance-276-finance-ux&status=success&per_page=25" --jq '.workflow_runs[].id'); do
-              if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate/artifacts" --jq '.artifacts[].name' | grep -Fxq upgrade-proof-276; then
-                UPGRADE_RUN="$candidate"
-                break
+              candidate_sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate" --jq '.head_sha')"
+              [[ "$candidate_sha" =~ ^[a-f0-9]{40}$ ]] || continue
+              if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$candidate/artifacts" --jq '.artifacts[] | select(.expired == false) | .name' | grep -Fxq upgrade-proof-276; then
+                git fetch --no-tags --depth=1 origin "$candidate_sha"
+                if git diff --quiet "$candidate_sha" HEAD -- web android package.json index.html; then
+                  UPGRADE_RUN="$candidate"
+                  break
+                fi
               fi
             done
           fi
