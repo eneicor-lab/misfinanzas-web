@@ -26,6 +26,7 @@ CREATE FUNCTION mf_next.bind_personal_device(p_credential text,p_label text,p_pl
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE v_owner uuid:=auth.uid(); v_session uuid:=(auth.jwt()->>'session_id')::uuid;
  v_digest bytea; v_device uuid; v_revoked timestamptz;
+ v_new boolean:=false; v_payload jsonb; v_revision integer;
 BEGIN
  IF NOT mf_next.current_access_active() OR auth.jwt()->>'aal' IS DISTINCT FROM 'aal2' THEN
   RAISE EXCEPTION 'Verified second factor required' USING ERRCODE='42501';
@@ -42,6 +43,7 @@ BEGIN
   INSERT INTO mf_next.personal_device(owner_id,credential_digest,label,platform)
    VALUES(v_owner,v_digest,btrim(p_label),p_platform)
    ON CONFLICT(owner_id,credential_digest) DO NOTHING;
+  v_new:=FOUND;
   SELECT id,revoked_at INTO STRICT v_device,v_revoked FROM mf_next.personal_device
    WHERE owner_id=v_owner AND credential_digest=v_digest FOR UPDATE;
   IF v_revoked IS NOT NULL THEN RAISE EXCEPTION 'Device revoked' USING ERRCODE='42501'; END IF;
@@ -52,6 +54,21 @@ BEGIN
   RAISE EXCEPTION 'Session already assigned to another device' USING ERRCODE='42501';
  END IF;
  UPDATE mf_next.personal_device SET last_seen=clock_timestamp() WHERE owner_id=v_owner AND id=v_device;
+ IF v_new THEN
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_owner::text||':notifications',0));
+  SELECT payload,revision INTO v_payload,v_revision FROM mf_next.module_state
+   WHERE owner_id=v_owner AND module='notifications' FOR UPDATE;
+  v_payload:=coalesce(v_payload,'[]'::jsonb)||jsonb_build_array(jsonb_build_object(
+   'id','security:device:'||v_device,'title','Se autorizó un dispositivo nuevo',
+   'createdAt',clock_timestamp(),'read',false,'readAt',NULL,'module','security','kind','critical',
+   'active',true,'attentionPending',true));
+  IF jsonb_array_length(v_payload)>5000 OR octet_length(v_payload::text)>1048576 THEN
+   RAISE EXCEPTION 'Notification state capacity reached';
+  END IF;
+  INSERT INTO mf_next.module_state(owner_id,module,revision,payload)
+   VALUES(v_owner,'notifications',coalesce(v_revision,0)+1,v_payload)
+   ON CONFLICT(owner_id,module) DO UPDATE SET revision=excluded.revision,payload=excluded.payload,updated_at=now();
+ END IF;
  RETURN v_device;
 END $$;
 

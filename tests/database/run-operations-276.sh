@@ -136,6 +136,10 @@ BEGIN
  device:=mf_next.bind_personal_device(repeat('a',64),'Synthetic Android','android');
  IF device IS NULL OR mf_next.bind_personal_device(repeat('a',64),NULL,NULL) IS DISTINCT FROM device
  OR jsonb_array_length(mf_next.list_personal_devices())<>1 THEN RAISE EXCEPTION 'Persistent device binding differs'; END IF;
+ IF (SELECT count(*) FROM mf_next.get_module_state('notifications') n
+ CROSS JOIN LATERAL jsonb_array_elements(n.payload) row WHERE row->>'id'='security:device:'||device)<>1 THEN
+  RAISE EXCEPTION 'Device authorization did not emit exactly one scoped notice';
+ END IF;
  RESET ROLE;
  SELECT id INTO sid_other FROM auth.sessions WHERE user_id=b AND id<>sid LIMIT 1;
  IF sid_other IS NULL THEN RAISE EXCEPTION 'Additional QA session missing'; END IF;
