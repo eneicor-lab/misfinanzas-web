@@ -297,7 +297,12 @@ test('Inicio includes the estimated card payment without posting a debit',async(
    const row=modules[url.searchParams.get('p_module')];
    return route.fulfill({json:row?[row]:[]});
   }
-  if(url.pathname.endsWith('/put_module_state')&&route.request().postDataJSON()?.p_module==='book')moduleWrites++;
+  if(url.pathname.endsWith('/put_module_state')){
+   const body=route.request().postDataJSON(),revision=(modules[body.p_module]?.revision||0)+1;
+   if(body.p_module==='book')moduleWrites++;
+   modules[body.p_module]={revision,payload:body.p_payload};
+   return route.fulfill({json:revision});
+  }
   return route.fulfill({status:404,json:{message:'Unconfigured synthetic request'}});
  });
  await page.setExtraHTTPHeaders({'X-MisFinanzas-Component-QA':'integrated-access-verification'});
