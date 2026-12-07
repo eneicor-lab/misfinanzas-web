@@ -118,13 +118,34 @@ BEGIN
  PERFORM mf_next.put_module_state('preferences',0,'{"qa":"second"}'::jsonb);
  IF NOT EXISTS(SELECT 1 FROM mf_next.module_state WHERE owner_id=b AND module='preferences' AND payload->>'qa'='second') THEN RAISE EXCEPTION 'Second owner write missing'; END IF;
  IF EXISTS(SELECT 1 FROM mf_next.module_state WHERE owner_id=a AND payload->>'qa'='second') THEN RAISE EXCEPTION 'Cross-owner write'; END IF;
+ INSERT INTO mf_next.module_state(owner_id,module,revision,payload)
+ VALUES(a,'preferences',1,'{"qa":"first"}'::jsonb);
+ SET LOCAL ROLE authenticated;
+ IF NOT EXISTS(SELECT 1 FROM mf_next.get_module_state('preferences') WHERE payload->>'qa'='second') THEN
+  RAISE EXCEPTION 'Authenticated owner cannot read own preferences';
+ END IF;
+ IF EXISTS(SELECT 1 FROM mf_next.module_state WHERE owner_id=a) THEN
+  RAISE EXCEPTION 'Authenticated owner could read cross-owner data';
+ END IF;
+ RESET ROLE;
+ UPDATE mf_next.private_access SET status='suspended',suspended_at=now() WHERE owner_id=b;
+ SET LOCAL ROLE authenticated;
+ IF mf_next.current_access_active() OR EXISTS(SELECT 1 FROM mf_next.get_module_state('preferences')) THEN
+  RAISE EXCEPTION 'Suspended owner retained access';
+ END IF;
+ RESET ROLE;
+ UPDATE mf_next.private_access SET status='active',suspended_at=NULL WHERE owner_id=b;
  INSERT INTO mf_next.revoked_session(owner_id,session_id) VALUES(b,sid);
- IF mf_next.current_access_active() THEN RAISE EXCEPTION 'Revoked session authorized'; END IF;
+ SET LOCAL ROLE authenticated;
+ IF mf_next.current_access_active() OR EXISTS(SELECT 1 FROM mf_next.get_module_state('preferences')) THEN
+  RAISE EXCEPTION 'Revoked session retained access';
+ END IF;
  BEGIN
   PERFORM mf_next.put_module_state('preferences',1,'{}'::jsonb);
   RAISE EXCEPTION 'Revoked write accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
+ RESET ROLE;
 END $qa$;
 ROLLBACK;
 SQL
