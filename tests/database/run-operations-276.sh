@@ -79,7 +79,7 @@ GRANT EXECUTE ON FUNCTION mf_next.release_admin(uuid,text,jsonb) TO authenticate
 SQL
  pg -d postgres -c 'CREATE ROLE mf_backup NOLOGIN'
  pg -d postgres -f /sql/023_backup_notification_result.sql
- for f in sql/0{23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53}_candidate_*.sql; do
+ for f in sql/0{23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54}_candidate_*.sql; do
   echo "Applying $f"
   pg -d postgres -f "/$f"
  done
@@ -93,7 +93,7 @@ SQL
  pg -d postgres <<'SQL'
 BEGIN;
 DO $qa$
-DECLARE a uuid; b uuid; sid uuid; inv uuid; mail text;
+DECLARE a uuid; b uuid; sid uuid; inv uuid; mail text; device uuid;
 BEGIN
  SELECT owner_id INTO STRICT a FROM mf_next.app_owner;
  SELECT id,email INTO b,mail FROM auth.users WHERE id<>a AND email_confirmed_at IS NOT NULL LIMIT 1;
@@ -124,6 +124,18 @@ BEGIN
  RESET ROLE;
  IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION 'Enrolled identity denied'; END IF;
  IF NOT mf_next.accept_private_invitation(inv) THEN RAISE EXCEPTION 'Enrollment retry failed'; END IF;
+ SET LOCAL ROLE authenticated;
+ BEGIN
+  PERFORM mf_next.bind_personal_device(repeat('a',64),'Synthetic Android','android');
+  RAISE EXCEPTION 'AAL1 device authorization accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'session_id',sid,'aal','aal2')::text,true);
+ device:=mf_next.bind_personal_device(repeat('a',64),'Synthetic Android','android');
+ IF device IS NULL OR mf_next.bind_personal_device(repeat('a',64),NULL,NULL) IS DISTINCT FROM device
+ OR jsonb_array_length(mf_next.list_personal_devices())<>1 THEN RAISE EXCEPTION 'Persistent device binding differs'; END IF;
+ RESET ROLE;
+
  PERFORM mf_next.put_module_state('preferences',0,'{"qa":"second"}'::jsonb);
  IF NOT EXISTS(SELECT 1 FROM mf_next.module_state WHERE owner_id=b AND module='preferences' AND payload->>'qa'='second') THEN RAISE EXCEPTION 'Second owner write missing'; END IF;
  IF EXISTS(SELECT 1 FROM mf_next.module_state WHERE owner_id=a AND payload->>'qa'='second') THEN RAISE EXCEPTION 'Cross-owner write'; END IF;

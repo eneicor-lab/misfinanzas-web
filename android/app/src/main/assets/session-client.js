@@ -99,6 +99,13 @@
    if(factor)await authorized('/auth/v1/factors/'+encodeURIComponent(id),{method:'DELETE'});
   }
   return Object.freeze({
+   bindPersonalDevice:(credential,label=null,platform=null)=>authorized('/rest/v1/rpc/bind_personal_device',{
+    method:'POST',headers:profile,body:{p_credential:credential,p_label:label,p_platform:platform}
+   }),
+   listPersonalDevices:()=>authorized('/rest/v1/rpc/list_personal_devices',{headers:profile}),
+   revokePersonalDevice:id=>authorized('/rest/v1/rpc/revoke_personal_device',{
+    method:'POST',headers:profile,body:{p_device:id}
+   }),
    personalDrive:action=>authorized('/functions/v1/misfinanzas-personal-drive',{method:'POST',body:{action}}),
    prepareTotp,verifyTotp:(id,code)=>verifyTotp(id,code),cancelTotpEnrollment,acceptInvitation,
    sendPrivateInvitation:email=>authorized('/functions/v1/misfinanzas-invite',{method:'POST',body:{email}}),
