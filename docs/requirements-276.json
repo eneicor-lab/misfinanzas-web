@@ -475,7 +475,8 @@
       "status": "PENDIENTE_VALIDACION_INTEGRAL",
       "productVersion": "2.7.6",
       "evidence": [
-        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: cuenta con apertura, asistente y conciliación sin ajuste en entorno Auth aislado. 47760884032: confirmación interna de ocultamiento con datos sintéticos."
       ]
     },
     {
@@ -484,7 +485,8 @@
       "status": "PENDIENTE_VALIDACION_INTEGRAL",
       "productVersion": "2.7.6",
       "evidence": [
-        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: ingreso persistido y reutilización desde plantilla en Auth aislado. Pendiente cotejo conjunto de los cuatro tipos."
       ]
     },
     {
@@ -493,7 +495,8 @@
       "status": "PENDIENTE_VALIDACION_INTEGRAL",
       "productVersion": "2.7.6",
       "evidence": [
-        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: compra manual, pago parcial y unificación con validación de efectivo. 47760884032: compra desde Movimientos, cupo y edición sin duplicar gasto."
       ]
     },
     {
@@ -502,7 +505,8 @@
       "status": "PENDIENTE_VALIDACION_INTEGRAL",
       "productVersion": "2.7.6",
       "evidence": [
-        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: otorgamiento, cobro, condonación, recuperación, préstamo recibido y consolidación con datos sintéticos en Auth aislado."
       ]
     },
     {
@@ -511,7 +515,8 @@
       "status": "PENDIENTE_VALIDACION_INTEGRAL",
       "productVersion": "2.7.6",
       "evidence": [
-        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: controles del motor y exportación de Coomeva en aislamiento. Pendiente recorrido combinado con edición de suscripción y pagos parciales."
       ]
     },
     {
@@ -520,7 +525,8 @@
       "status": "PENDIENTE_VALIDACION_INTEGRAL",
       "productVersion": "2.7.6",
       "evidence": [
-        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: calendario y flujo de ingreso proyectado en aislamiento. Pendiente recorrido conjunto de presupuesto, metas y reservas."
       ]
     },
     {
@@ -529,7 +535,8 @@
       "status": "PENDIENTE_VALIDACION_INTEGRAL",
       "productVersion": "2.7.6",
       "evidence": [
-        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47760884032: cuotas próximas en Inicio sin escritura del libro. 47749312600: Indicadores, cierre mensual y exportación Excel en aislamiento."
       ]
     },
     {
@@ -538,7 +545,8 @@
       "status": "PENDIENTE_VALIDACION_INTEGRAL",
       "productVersion": "2.7.6",
       "evidence": [
-        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47760884032: clasificación del beneficiario y recorrido integrado de préstamo otorgado. Pendiente cierre de edición, restauración y dependencias."
       ]
     },
     {
@@ -547,7 +555,8 @@
       "status": "PENDIENTE_VALIDACION_INTEGRAL",
       "productVersion": "2.7.6",
       "evidence": [
-        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47811958226: capturas sintéticas de Inicio y paridad de recursos. Pendiente cotejo integral de todas las láminas."
       ]
     },
     {
@@ -556,7 +565,8 @@
       "status": "PENDIENTE_VALIDACION_INTEGRAL",
       "productVersion": "2.7.6",
       "evidence": [
-        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales."
+        "Consolidación de alcance histórico; no acredita implementación ni sustituye fuentes originales.",
+        "47749312600: persistencia Auth/PostgREST aislada en navegador y sincronización de avisos con el RPC nativo. Pendiente validación financiera cruzada en la candidata desplegada."
       ]
     },
     {
