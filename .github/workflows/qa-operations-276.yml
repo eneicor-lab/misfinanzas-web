@@ -112,7 +112,7 @@ jobs:
           npm run test:operations
       - name: Run consolidated NEG browser journeys on desktop and mobile
         run: |
-          npx playwright test --config=playwright.config.cjs --project=desktop --project=mobile tests/browser/acceptance-ux-276.spec.cjs tests/browser/unified-ledger.spec.cjs tests/browser/products.spec.cjs tests/browser/recurrence.spec.cjs tests/browser/planning.spec.cjs tests/browser/module-sync.spec.cjs tests/browser/book-sync.spec.cjs
+          npx playwright test --config=playwright.config.cjs --project=desktop --project=mobile tests/browser/acceptance-ux-276.spec.cjs tests/browser/unified-ledger.spec.cjs tests/browser/products.spec.cjs tests/browser/integrated-neg-planning.spec.cjs
       - name: Save consolidated diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v4
