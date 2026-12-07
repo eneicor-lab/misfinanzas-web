@@ -160,8 +160,16 @@ for(const row of due){
  item.append(info,el('strong',money(row.amount)));dueCard.append(item);
 }
 dueCard.append(button('Ver todos',()=>navigate('calendar'),'secondary'));board.append(left,right);target.append(board);const charts=el('div',undefined,'dashboard-home-pair'),distribution=el('section',undefined,'card'),products=el('section',undefined,'card'),budgets=el('section',undefined,'card'),quick=el('section',undefined,'card');distribution.append(el('h2','Gastos por categoría'));expenseDistribution(distribution,data.events);periodComparison(charts,data);charts.append(distribution);products.append(el('h2','Productos financieros'));for(const a of normalAccounts()){const row=button(a.name+' · '+money(bs[a.id]),()=>accountDetail(a.id),'product-link');products.append(row);}products.append(el('p',s.debt.cards.length+' tarjetas · '+s.debt.loans.length+' préstamos'),button('Administrar cuentas',()=>navigate('accounts'),'secondary'));budgets.append(el('h2','Presupuesto del período'));const list=plan.budgets.filter(v=>(!data.period.start||v.month>=data.period.start.slice(0,7))&&(!data.period.end||v.month<=data.period.end.slice(0,7)));if(!list.length)budgets.append(el('p','No hay presupuestos en este período.','empty'));for(const b of list){const spent=P.spent(data.events,b.month,b.category),progress=el('progress');progress.max=Math.max(1,b.limit);progress.value=spent;progress.setAttribute('aria-label',b.category);budgets.append(el('p',b.category+' · '+money(spent)+' / '+money(b.limit)),progress);}const movementActions=el('details',undefined,'dashboard-new-movement');
-movementActions.append(el('summary','Nuevo movimiento'),actions(button('Ingreso',()=>movement('income')),button('Gasto',()=>movement('expense')),button('Transferencia',()=>movement('transfer'))));
-quick.append(el('h2','Accesos rápidos'),actions(movementActions,button('Programar obligación',()=>addSchedule(),'secondary'),button('Ver reportes',()=>navigate('reports'),'secondary')));const goals=el('section',undefined,'card'),alerts=el('section',undefined,'card');goals.append(el('h2','Metas y reservas'));if(!plan.goals.length)goals.append(el('p','Aún no hay metas registradas.','empty'));for(const g of plan.goals){const value=MF_SAFETY.sum(plan.reservations.filter(r=>r.goalId===g.id).map(r=>r.amount)),bar=el('progress');bar.max=g.target||1;bar.value=value;bar.setAttribute('aria-label',g.name);const percent=new Intl.NumberFormat('es-CO',{style:'percent',maximumFractionDigits:0}).format(value/g.target);const row=el('div',undefined,'dashboard-goal');row.append(el('strong',g.name),el('span',percent),el('small',money(value)+' / '+money(g.target)),bar);goals.append(row);}goals.append(button('Ver todas las metas',()=>navigate('planning'),'secondary'));alerts.append(el('h2','Notificaciones'));const visible=read('notifications').filter(n=>MF_NOTIFICATION_STATE.visible(n,read('preferences').notificationDays,Date.now()));if(!visible.length)alerts.append(el('p','No tienes alertas pendientes.','empty'));for(const n of visible.slice(0,5))alerts.append(el('p',n.title));alerts.append(button('Ver notificaciones',()=>navigate('notifications'),'secondary'));
+const movementSummary=el('summary');
+movementSummary.append(menuIcon('movements'),el('span','Nuevo movimiento'));
+movementActions.append(movementSummary,actions(button('Ingreso',()=>movement('income')),button('Gasto',()=>movement('expense')),button('Transferencia',()=>movement('transfer'))));
+const scheduleShortcut=button('',()=>addSchedule(),'secondary');
+scheduleShortcut.append(menuIcon('schedules'),el('span','Programar obligación'));
+const reportsShortcut=button('',()=>navigate('reports'),'secondary');
+reportsShortcut.append(menuIcon('reports'),el('span','Ver reportes'));
+const actionsGrid=el('div',undefined,'dashboard-action-tiles');
+actionsGrid.append(movementActions,scheduleShortcut,reportsShortcut);
+quick.append(el('h2','Accesos rápidos'),actionsGrid);const goals=el('section',undefined,'card'),alerts=el('section',undefined,'card');goals.append(el('h2','Metas y reservas'));if(!plan.goals.length)goals.append(el('p','Aún no hay metas registradas.','empty'));for(const g of plan.goals){const value=MF_SAFETY.sum(plan.reservations.filter(r=>r.goalId===g.id).map(r=>r.amount)),bar=el('progress');bar.max=g.target||1;bar.value=value;bar.setAttribute('aria-label',g.name);const percent=new Intl.NumberFormat('es-CO',{style:'percent',maximumFractionDigits:0}).format(value/g.target);const row=el('div',undefined,'dashboard-goal');row.append(el('strong',g.name),el('span',percent),el('small',money(value)+' / '+money(g.target)),bar);goals.append(row);}goals.append(button('Ver todas las metas',()=>navigate('planning'),'secondary'));alerts.append(el('h2','Notificaciones'));const visible=read('notifications').filter(n=>MF_NOTIFICATION_STATE.visible(n,read('preferences').notificationDays,Date.now()));if(!visible.length)alerts.append(el('p','No tienes alertas pendientes.','empty'));for(const n of visible.slice(0,5))alerts.append(el('p',n.title));alerts.append(button('Ver notificaciones',()=>navigate('notifications'),'secondary'));
 const summary=el('section',undefined,'card');
 summary.append(el('h2','Resumen financiero'),table(['Concepto','Importe'],[['Ingresos',money(data.income)],['Gastos',money(data.expense)],['Resultado del período',money(data.net)]]));
 const details=el('div',undefined,'dashboard-home-pair');
@@ -169,15 +177,17 @@ details.append(summary,goals);
 left.append(metrics,charts,details);
 right.append(dueCard,alerts,quick);
 const shortcuts=el('div',undefined,'dashboard-shortcuts');
-for(const [label,count,destination] of [
- ['Cuentas',normalAccounts().length,'accounts'],
- ['Tarjetas',s.debt.cards.length,'credit'],
- ['Obligaciones',read('reminders').filter(item=>!item.cancelled).length,'schedules'],
- ['Metas',plan.goals.length,'planning'],
- ['Reservas',plan.reservations.length,'planning']
+for(const [label,count,destination,icon] of [
+ ['Cuentas',normalAccounts().length,'accounts','accounts'],
+ ['Tarjetas',s.debt.cards.length,'credit','credit'],
+ ['Obligaciones',read('reminders').filter(item=>!item.cancelled).length,'schedules','obligations'],
+ ['Metas',plan.goals.length,'planning','planning'],
+ ['Reservas',plan.reservations.length,'planning','portfolio']
 ]){
- const shortcut=button(label+' · '+count,()=>navigate(destination),'secondary');
- shortcuts.append(shortcut);
+ const shortcut=button('',()=>navigate(destination),'secondary dashboard-count');
+ const caption=el('span');caption.append(el('span',label),el('strong',String(count)));
+ const mark=el('span',undefined,'dashboard-count-icon');mark.append(menuIcon(icon));
+ shortcut.append(mark,caption);shortcuts.append(shortcut);
 }
 target.append(shortcuts);
 const other=el('details',undefined,'dashboard-more');

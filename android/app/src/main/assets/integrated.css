@@ -219,3 +219,14 @@ header .brand-symbol {
 .dialog code, dialog code { overflow-wrap: anywhere; }
 .dashboard-payment { width: 100%; text-align: left; color: inherit; background: transparent; }
 .dashboard-payment > span { min-width: 0; overflow-wrap: anywhere; }
+
+.dashboard-action-tiles { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;align-items:start; }
+.dashboard-action-tiles > button,.dashboard-action-tiles summary { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35rem;min-height:5rem;padding:.45rem;text-align:center;font-size:.84rem;overflow-wrap:anywhere; }
+.dashboard-action-tiles summary::-webkit-details-marker { display:none; }
+.dashboard-action-tiles svg,.dashboard-count-icon svg { width:1.4rem;height:1.4rem;color:#1266a5; }
+.dashboard-action-tiles details { min-width:0; }
+.dashboard-action-tiles details .actions { display:grid;gap:.25rem; }
+.dashboard-count { display:flex;align-items:center;gap:.5rem;text-align:left;min-width:0; }
+.dashboard-count > span:last-child { display:grid;gap:.15rem;overflow-wrap:anywhere; }
+.dashboard-count strong { font-size:1.2rem; }
+.dashboard-count-icon { display:grid;place-items:center;flex:0 0 2rem;height:2rem;background:#e5f2fb;border-radius:.7rem; }
