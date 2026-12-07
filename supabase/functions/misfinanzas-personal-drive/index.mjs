@@ -1,4 +1,4 @@
-import {backupIfChanged,personalDrive} from '../_shared/personal-backup.mjs';
+import {backupIfChanged,personalDrive,readVerifiedBackup} from '../_shared/personal-backup.mjs';
 
 const web = 'https://eneicor-lab.github.io/misfinanzas-web/web/index.html';
 const origin = new URL(web).origin;
@@ -43,6 +43,22 @@ Deno.serve(async request=>{
   if(!response.ok)throw Error('Google no confirmó la autorización');
   return response.json();
  };
+ async function openStorage(owner){
+  const sealed=await rpc('personal_drive_credentials',{p_owner:owner});
+  if(typeof sealed!=='string')throw Error('Conecta Drive antes de respaldar');
+  const [iv,ciphertext]=sealed.split('.').map(bytes);
+  const tokenKey=await ownerKey(root,owner,'MisFinanzas Drive OAuth token v1');
+  const refresh=decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv},tokenKey,ciphertext));
+  const grant=await token({grant_type:'refresh_token',refresh_token:refresh});
+  if(typeof grant.access_token!=='string')throw Error('Drive no confirmó el acceso');
+  const key=await ownerKey(root,owner,'MisFinanzas Drive snapshot v1'),storage=personalDrive(grant.access_token);
+  return {key,storage};
+ }
+ async function write(owner,snapshot,key,storage){
+  return backupIfChanged({owner,loadPending:async()=>snapshot,key,storage,
+   acknowledge:receipt=>rpc('ack_personal_backup_revision',{p_owner:owner,p_revision:receipt.revision,
+    p_object_id:receipt.objectId,p_sha256:receipt.sha256})});
+ }
  try{
   if(request.method==='GET'){
    const query=new URL(request.url).searchParams,state=query.get('state'),code=query.get('code');
@@ -62,6 +78,21 @@ Deno.serve(async request=>{
   const authorization=request.headers.get('authorization');
   if(!authorization?.startsWith('Bearer '))return result(401,{message:'Inicia sesión'});
   const action=(await request.json().catch(()=>null))?.action;
+  if(action==='schedule'){
+   if(authorization!=='Bearer '+service)return result(403,{message:'Tarea no autorizada'});
+   const due=await rpc('personal_drive_due_owners',{});
+   let verified=0,failed=0;
+   for(const owner of due){
+    try{
+     const snapshot=await rpc('personal_backup_snapshot',{p_owner:owner});
+     if(snapshot===null)continue;
+     const {key,storage}=await openStorage(owner);
+     await write(owner,snapshot,key,storage);
+     verified++;
+    }catch{failed++;}
+   }
+   return result(failed?502:200,{verified,failed});
+  }
   if(action==='connect'){
    const state=hex(crypto.getRandomValues(new Uint8Array(32)));
    if(await rpc('begin_personal_drive',{p_state_digest:await hash(state)},authorization,anon)!==true)
@@ -71,24 +102,22 @@ Deno.serve(async request=>{
    });
    return result(200,{url});
   }
-  if(action!=='backup')return result(400,{message:'Operación no válida'});
+  if(action!=='backup'&&action!=='restore')return result(400,{message:'Operación no válida'});
   if(await rpc('current_access_active',{},authorization,anon)!==true)return result(403,{message:'Sesión no autorizada'});
   const identity=await fetch(base+'/auth/v1/user',{headers:{authorization,apikey:anon},redirect:'error'});
   if(!identity.ok)return result(403,{message:'Sesión no autorizada'});
   const {id:owner}=await identity.json();
-  const snapshot=await rpc('personal_backup_snapshot',{p_owner:owner});
-  if(snapshot===null)return result(200,{status:'unchanged'});
-  const sealed=await rpc('personal_drive_credentials',{p_owner:owner});
-  if(typeof sealed!=='string')return result(409,{message:'Conecta tu cuenta de Drive antes de respaldar'});
-  const [iv,ciphertext]=sealed.split('.').map(bytes);
-  const tokenKey=await ownerKey(root,owner,'MisFinanzas Drive OAuth token v1');
-  const refresh=decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv},tokenKey,ciphertext));
-  const grant=await token({grant_type:'refresh_token',refresh_token:refresh});
-  if(typeof grant.access_token!=='string')throw Error('Drive no confirmó el acceso');
-  const outcome=await backupIfChanged({owner,loadPending:async()=>snapshot,
-   key:await ownerKey(root,owner,'MisFinanzas Drive snapshot v1'),storage:personalDrive(grant.access_token),
-   acknowledge:receipt=>rpc('ack_personal_backup_revision',{p_owner:owner,p_revision:receipt.revision,
-    p_object_id:receipt.objectId,p_sha256:receipt.sha256})});
+  const snapshot=action==='backup'?await rpc('personal_backup_snapshot',{p_owner:owner}):null;
+  if(action==='backup'&&snapshot===null)return result(200,{status:'unchanged'});
+  const receipt=action==='restore'?await rpc('latest_personal_drive_receipt',{},authorization,anon):null;
+  if(action==='restore'&&!receipt)return result(404,{message:'No existe un respaldo verificado para esta cuenta'});
+  const {key,storage}=await openStorage(owner);
+  if(action==='restore'){
+   const recovered=await readVerifiedBackup({owner,receipt,key,storage});
+   if(await rpc('current_access_active',{},authorization,anon)!==true)return result(403,{message:'Sesión no autorizada'});
+   return result(200,{snapshot:recovered});
+  }
+  const outcome=await write(owner,snapshot,key,storage);
   return result(200,{status:outcome.status});
  }catch{
   return result(502,{message:'No se confirmó la operación de Drive. Puedes reintentar desde Respaldos.'});

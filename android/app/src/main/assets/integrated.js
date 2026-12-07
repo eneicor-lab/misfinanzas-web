@@ -543,6 +543,7 @@ function personalDriveActions(target){
   if(url.origin!=='https://accounts.google.com'||url.pathname!=='/o/oauth2/v2/auth')throw Error('Respuesta de conexión inválida');
   location.assign(url.href);
  },'secondary'));
+ controls.append(button('Recuperar respaldo de Drive',restorePersonalDrive,'secondary'));
  controls.append(button('Respaldar cambios en Drive',async()=>{
   await syncWork;
   if(dirty.size)throw Error('Sincroniza primero los cambios pendientes.');
@@ -553,11 +554,37 @@ function personalDriveActions(target){
  },'secondary'));
  target.append(controls);
 }
-function restorePersonalBackup(){form('Recuperar copia personal cifrada',[field('file','Copia cifrada MisFinanzas','file',''),field('scope','Alcance','select','catalogs',[['catalogs','Catálogos'],['planning','Planificación'],['reminders','Obligaciones y suscripciones'],['preferences','Preferencias'],['book','Libro financiero íntegro'],['all','Todos los alcances compatibles']]),{...field('currentPassword','Contraseña vigente, solo si la copia lo requiere','password',''),required:false}],async d=>{if(!d.file||typeof d.file.text!=='function'||d.file.size>8*1024*1024)throw Error('Selecciona una copia cifrada válida de hasta 8 MiB');const owner=await api.verifySession();await syncWork;const values=await vault.previewEncryptedBackup(await d.file.text(),d.currentPassword),current=store.read(),prepared=MF_BACKUP_RECOVERY.prepare({values,scope:d.scope,current:current.state,read,engine:E,validators,dirty,revision:current.revision}),expected=vault.exportEncrypted();if(!await confirmInside('Confirmar recuperación','Se verificó cifrado, integridad y titular. Alcances: '+prepared.names.join(', ')+'. Se conservará una copia preventiva antes de aplicar. No se reemplaza historial actual ni credenciales. ¿Confirmas?'))return;const stillCurrent=()=>ready&&!locked&&session().epoch===owner.epoch;
+function recoveryScope(){
+ return field('scope','Alcance','select','catalogs',[['catalogs','Catálogos'],['planning','Planificación'],['reminders','Obligaciones y suscripciones'],['preferences','Preferencias'],['book','Libro financiero íntegro'],['all','Todos los alcances compatibles']]);
+}
+async function applyPersonalRecovery(scope,load){
+ const owner=await api.verifySession();await syncWork;const values=await load(owner),current=store.read(),prepared=MF_BACKUP_RECOVERY.prepare({values,scope,current:current.state,read,engine:E,validators,dirty,revision:current.revision}),expected=vault.exportEncrypted();if(!await confirmInside('Confirmar recuperación','Se verificó cifrado, integridad y titular. Alcances: '+prepared.names.join(', ')+'. Se conservará una copia preventiva antes de aplicar. No se reemplaza historial actual ni credenciales. ¿Confirmas?'))return;const stillCurrent=()=>ready&&!locked&&session().epoch===owner.epoch;
  if(!stillCurrent())throw Error('La sesión cambió durante la recuperación');
  await backup();
  if(!stillCurrent())throw Error('La sesión cambió durante la recuperación');
- vault.applyValidatedBackup(prepared.changes,expected);for(const name of prepared.names)dirty.add(name);await queueSync();reconcileNotifications();return 'Copia recuperada; se conservó el historial y se solicitó su sincronización.';});}
+ vault.applyValidatedBackup(prepared.changes,expected);for(const name of prepared.names)dirty.add(name);await queueSync();reconcileNotifications();return 'Copia recuperada; se conservó el historial y se solicitó su sincronización.';
+}
+function restorePersonalBackup(){
+ form('Recuperar copia personal cifrada',[
+  field('file','Copia cifrada MisFinanzas','file',''),recoveryScope(),
+  {...field('currentPassword','Contraseña vigente, solo si la copia lo requiere','password',''),required:false}
+ ],async d=>{
+  if(!d.file||typeof d.file.text!=='function'||d.file.size>8*1024*1024)throw Error('Selecciona una copia cifrada válida de hasta 8 MiB');
+  return applyPersonalRecovery(d.scope,async()=>vault.previewEncryptedBackup(await d.file.text(),d.currentPassword));
+ });
+}
+function restorePersonalDrive(){
+ form('Recuperar respaldo verificado de Drive',[recoveryScope()],d=>applyPersonalRecovery(d.scope,async owner=>{
+  const result=await api.personalDrive('restore'),snapshot=result?.snapshot;
+  if(snapshot?.owner!==owner.user.id||!snapshot.modules)throw Error('La copia no corresponde a esta cuenta');
+  const values={};
+  for(const [name,key] of Object.entries(KEYS))if(Object.hasOwn(snapshot.modules,name))values[key]=JSON.stringify(snapshot.modules[name]);
+  if(Object.hasOwn(snapshot.modules,'book')){
+   values.misfinanzas_unified_ledger_v1=JSON.stringify({format:1,state:snapshot.modules.book});
+  }
+  return values;
+ }));
+}
 async function initialize(newLocalKey){await transitionReady;storage=vault.storage;window.MF_VAULT_CONTEXT=vault;window.MF_APP_ENGINE=E;window.MF_BOOK_SESSION=Object.freeze({...api,ensureOwner:async()=>{await vault.bindOwner(session().owner);return session();}});
  store=new MF_UNIFIED_LEDGER.Store({storage,engine:E,locks:navigator.locks,onChange:()=>{if(!hydrating)mark('book');}});window.MF_APP_STORE=store;
  const receipt=await api.releaseStatus();if(receipt?.phase==='cleaned'&&session().owner.endsWith(':'+receipt.final_owner)){window.MF_RELEASE_LOCKED=true;window.MF_RELEASE_TRANSITION.resume(receipt);return;}try{await vault.bindOwner(session().owner);}catch(e){if(receipt?.phase==='cleaned'&&session().owner.endsWith(':'+receipt.final_owner)){window.MF_RELEASE_LOCKED=true;window.MF_RELEASE_TRANSITION.resume(receipt);return;}if(!window.MF_RELEASE_TRANSITION?.finalReceipt(receipt)||!session().owner.endsWith(':'+receipt.final_owner))throw e;if(!confirm('Se conservará una copia cifrada de pruebas y se abrirá la información definitiva. ¿Continuar?'))throw Error('Cambio cancelado');await vault.switchReleaseOwner(session().owner,receipt,{confirmed:true});}

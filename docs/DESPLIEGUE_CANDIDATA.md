@@ -9,3 +9,7 @@ Usar la revisión candidata congelada y su evidencia de QA. Verificar en el proy
 5. Comprobar la coincidencia de los recursos web y Android, la firma original y la actualización sin desinstalar. Publicar la web y la APK de la revisión validada y comprobar ambas descargas. Mantener la versión estable disponible para reversión.
 
 La 053 y la función `misfinanzas-personal-drive` requieren un cliente OAuth de Google con la URL HTTPS de retorno de esa función y el permiso Drive appdata. Configurar `MF_DRIVE_CLIENT_ID`, `MF_DRIVE_CLIENT_SECRET` y `MF_DRIVE_ENCRYPTION_KEY` (32 bytes aleatorios codificados en Base64) solo como secretos de la función. Conservar la clave de cifrado mediante el mecanismo de custodia del proyecto para permitir recuperar las copias.
+
+Programar la acción privada `schedule` de esa función desde el entorno servidor, con autenticación de servicio custodiada y sin publicar el secreto. Evalúa la configuración individual en hora de Bogotá y omite titulares sin cambios pendientes. La recuperación usa la última copia confirmada del titular y exige MFA antes de verificar y descifrar sus bytes. Verificar ambos recorridos con una cuenta Drive de ensayo antes del corte.
+
+Antes de inscribir un segundo propietario en destino, conciliar la consulta de programación del respaldo técnico central. El selector histórico de `tools/backup_schedule.py` presupone una sola fila de propietario. Conservar su propósito y su identidad de programación al adaptar la consulta. Mantener evidencia del respaldo técnico antes del cambio.
