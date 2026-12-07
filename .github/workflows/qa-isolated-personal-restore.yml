@@ -1,0 +1,30 @@
+name: QA isolated personal restore
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/acceptance-276-finance-ux]
+    paths:
+      - '.github/workflows/qa-isolated-personal-restore.yml'
+      - 'tests/database/personal-restore.mjs'
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    services:
+      recovery:
+        image: postgres:17
+        env:
+          POSTGRES_DB: mf_recovery_qa
+          POSTGRES_USER: mf_recovery_qa
+          POSTGRES_PASSWORD: synthetic-job-only
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/database/personal-restore.mjs
+        env:
+          MF_QA_CONTAINER: ${{ job.services.recovery.id }}
