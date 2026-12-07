@@ -522,4 +522,236 @@ REVOKE ALL ON FUNCTION mf_next.record_personal_activity() FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION mf_next.record_personal_activity() TO authenticated;
 
 
+
+-- SOURCE 039_candidate_session_inventory.sql
+-- Candidate owner-scoped session inventory and targeted revocation.
+-- Requires 036. No client grants until MFA and complete server gates are validated.
+
+CREATE OR REPLACE FUNCTION mf_next.personal_session_inventory()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION 'Access denied' USING ERRCODE='42501'; END IF;
+ RETURN coalesce((SELECT jsonb_agg(jsonb_build_object(
+ 'sessionId',s.id,'current',s.id::text=auth.jwt()->>'session_id',
+ 'createdAt',s.created_at,'revoked',r.session_id IS NOT NULL)
+ ORDER BY s.created_at DESC)
+ FROM auth.sessions s LEFT JOIN mf_next.revoked_session r
+ ON r.owner_id=s.user_id AND r.session_id=s.id WHERE s.user_id=auth.uid()),'[]'::jsonb);
+END $$;
+CREATE OR REPLACE FUNCTION mf_next.revoke_personal_session(p_session uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NOT mf_next.current_access_active() OR auth.jwt()->>'aal' IS DISTINCT FROM 'aal2' THEN
+ RAISE EXCEPTION 'Verified second factor required' USING ERRCODE='42501'; END IF;
+ IF p_session IS NULL OR p_session::text=auth.jwt()->>'session_id' THEN RETURN false; END IF;
+ INSERT INTO mf_next.revoked_session(owner_id,session_id)
+ SELECT s.user_id,s.id FROM auth.sessions s WHERE s.user_id=auth.uid() AND s.id=p_session
+ ON CONFLICT DO NOTHING;
+ RETURN EXISTS(SELECT 1 FROM mf_next.revoked_session WHERE owner_id=auth.uid() AND session_id=p_session);
+END $$;
+REVOKE ALL ON FUNCTION mf_next.personal_session_inventory(),mf_next.revoke_personal_session(uuid) FROM PUBLIC,anon,authenticated;
+
+
+
+-- SOURCE 040_candidate_session_labels.sql
+-- Candidate session labels, not proof of physical device identity.
+
+CREATE TABLE IF NOT EXISTS mf_next.personal_session_label(
+ owner_id uuid NOT NULL REFERENCES mf_next.private_access(owner_id),
+ session_id uuid NOT NULL,
+ label text NOT NULL CHECK(length(label) BETWEEN 1 AND 80),
+ platform text NOT NULL CHECK(platform IN ('web','android')),
+ updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(owner_id,session_id)
+);
+ALTER TABLE mf_next.personal_session_label ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mf_next.personal_session_label FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION mf_next.label_current_session(p_label text,p_platform text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION 'Access denied' USING ERRCODE='42501'; END IF;
+ INSERT INTO mf_next.personal_session_label(owner_id,session_id,label,platform)
+ VALUES(auth.uid(),(auth.jwt()->>'session_id')::uuid,btrim(p_label),p_platform)
+ ON CONFLICT(owner_id,session_id) DO UPDATE SET label=excluded.label,platform=excluded.platform,updated_at=clock_timestamp();
+ RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION mf_next.label_current_session(text,text) FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION mf_next.personal_session_inventory()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NOT mf_next.current_access_active() THEN RAISE EXCEPTION 'Access denied' USING ERRCODE='42501'; END IF;
+ RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('sessionId',s.id,'current',s.id::text=auth.jwt()->>'session_id','createdAt',s.created_at,'revoked',r.session_id IS NOT NULL,'label',l.label,'platform',l.platform) ORDER BY s.created_at DESC)
+ FROM auth.sessions s LEFT JOIN mf_next.revoked_session r ON r.owner_id=s.user_id AND r.session_id=s.id
+ LEFT JOIN mf_next.personal_session_label l ON l.owner_id=s.user_id AND l.session_id=s.id
+ WHERE s.user_id=auth.uid()),'[]'::jsonb);
+END $$;
+REVOKE ALL ON FUNCTION mf_next.personal_session_inventory() FROM PUBLIC,anon,authenticated;
+
+
+
+-- SOURCE 041_candidate_test_identity.sql
+-- Permanent test identity registry. No destructive operation or client grants.
+
+CREATE TABLE IF NOT EXISTS mf_next.test_identity(
+ singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+ owner_id uuid NOT NULL UNIQUE REFERENCES mf_next.private_access(owner_id),
+ registered_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE mf_next.test_identity ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mf_next.test_identity FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION mf_next.is_test_identity()
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT mf_next.current_access_active() AND EXISTS(
+ SELECT 1 FROM mf_next.test_identity WHERE owner_id=auth.uid())
+$$;
+REVOKE ALL ON FUNCTION mf_next.is_test_identity() FROM PUBLIC,anon,authenticated;
+
+
+
+-- SOURCE 042_candidate_test_administration.sql
+-- Operate only on the pre-provisioned permanent test identity.
+-- No client grants until isolated SQL QA and MFA validation.
+
+CREATE OR REPLACE FUNCTION mf_next.admin_test_status()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NOT mf_next.is_platform_admin() OR auth.jwt()->>'aal' IS DISTINCT FROM 'aal2' THEN
+ RAISE EXCEPTION 'Operation not permitted' USING ERRCODE='42501'; END IF;
+ RETURN coalesce((SELECT jsonb_build_object('configured',true,'status',a.status,'lastActivity',a.last_activity)
+ FROM mf_next.test_identity t JOIN mf_next.private_access a ON a.owner_id=t.owner_id),'{"configured":false}'::jsonb);
+END $$;
+CREATE OR REPLACE FUNCTION mf_next.admin_set_test_active(p_active boolean)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_owner uuid;
+BEGIN
+ IF NOT mf_next.is_platform_admin() OR auth.jwt()->>'aal' IS DISTINCT FROM 'aal2' OR p_active IS NULL THEN
+ RAISE EXCEPTION 'Operation not permitted' USING ERRCODE='42501'; END IF;
+ SELECT owner_id INTO v_owner FROM mf_next.test_identity WHERE singleton FOR UPDATE;
+ IF v_owner IS NULL OR v_owner=auth.uid() OR EXISTS(SELECT 1 FROM mf_next.platform_admin WHERE owner_id=v_owner) THEN
+ RAISE EXCEPTION 'Test identity not safely configured' USING ERRCODE='42501'; END IF;
+ PERFORM mf_next.admin_access_status(v_owner,p_active);
+ IF NOT p_active THEN
+ INSERT INTO mf_next.revoked_session(owner_id,session_id)
+ SELECT user_id,id FROM auth.sessions WHERE user_id=v_owner ON CONFLICT DO NOTHING;
+ END IF;
+ RETURN EXISTS(SELECT 1 FROM mf_next.private_access WHERE owner_id=v_owner AND status=CASE WHEN p_active THEN 'active' ELSE 'suspended' END);
+END $$;
+REVOKE ALL ON FUNCTION mf_next.admin_test_status(),mf_next.admin_set_test_active(boolean) FROM PUBLIC,anon,authenticated;
+
+
+
+-- SOURCE 043_candidate_disable_legacy_release.sql
+-- Retire the legacy privileged entry point without touching data or receipts.
+
+DO $disable$
+DECLARE
+  target regprocedure := to_regprocedure('mf_next.release_admin(uuid,text,jsonb)');
+BEGIN
+  IF target IS NULL THEN
+    RAISE EXCEPTION 'Legacy release contract missing; verify the environment before applying';
+  END IF;
+
+  EXECUTE format(
+    'CREATE OR REPLACE FUNCTION mf_next.release_admin(%s) RETURNS %s
+     LANGUAGE plpgsql SECURITY INVOKER SET search_path = %L AS %L',
+    pg_get_function_arguments(target),
+    pg_get_function_result(target),
+    '',
+    'BEGIN RAISE EXCEPTION USING ERRCODE = ''42501'', MESSAGE = ''Legacy release is disabled''; END'
+  );
+
+  REVOKE ALL ON FUNCTION mf_next.release_admin(uuid,text,jsonb)
+    FROM PUBLIC, anon, authenticated, service_role;
+END $disable$;
+
+
+
+-- SOURCE 044_candidate_test_admin_api.sql
+-- Expose only the scoped, MFA-gated test identity operations.
+
+GRANT EXECUTE ON FUNCTION mf_next.admin_test_status(),
+  mf_next.admin_set_test_active(boolean) TO authenticated;
+
+
+
+-- SOURCE 045_candidate_test_reset_snapshot.sql
+-- Internal snapshot for the permanent test-account reset workflow.
+-- Off-device encryption, storage and a restore rehearsal remain separate controls.
+
+CREATE OR REPLACE FUNCTION mf_next.test_reset_snapshot()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT pg_catalog.jsonb_build_object(
+   'format','mf-test-module-snapshot-v1',
+   'owner',t.owner_id,
+   'dataRevision',r.data_revision,
+   'modules',coalesce((
+     SELECT pg_catalog.jsonb_agg(
+       pg_catalog.jsonb_build_object(
+         'module',m.module,'revision',m.revision,'payload',m.payload,'updatedAt',m.updated_at
+       ) ORDER BY m.module
+     )
+     FROM mf_next.module_state m WHERE m.owner_id=t.owner_id
+   ),'[]'::jsonb)
+ )
+ FROM mf_next.test_identity t
+ JOIN mf_next.private_access a ON a.owner_id=t.owner_id
+ JOIN mf_next.personal_backup_revision r ON r.owner_id=t.owner_id
+ WHERE t.singleton AND a.status='suspended'
+ AND NOT EXISTS(SELECT 1 FROM mf_next.platform_admin p WHERE p.owner_id=t.owner_id)
+$$;
+REVOKE ALL ON FUNCTION mf_next.test_reset_snapshot() FROM PUBLIC,anon,authenticated,service_role;
+
+
+
+-- SOURCE 046_candidate_scoped_test_reset.sql
+-- Internal use only. The worker must verify an isolated restore before recording a receipt.
+
+CREATE TABLE IF NOT EXISTS mf_next.test_reset_receipt (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ owner_id uuid NOT NULL REFERENCES mf_next.private_access(owner_id),
+ snapshot_sha256 text NOT NULL CHECK(snapshot_sha256 ~ '^[0-9a-f]{64}$'),
+ cipher_sha256 text NOT NULL CHECK(cipher_sha256 ~ '^[0-9a-f]{64}$'),
+ object_id text NOT NULL UNIQUE CHECK(length(object_id) BETWEEN 1 AND 512),
+ verified_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ consumed_at timestamptz
+);
+ALTER TABLE mf_next.test_reset_receipt ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON mf_next.test_reset_receipt FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION mf_next.reset_test_modules(p_receipt bigint,p_confirmation text)
+RETURNS integer LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE
+ v_owner uuid;
+ v_receipt mf_next.test_reset_receipt%ROWTYPE;
+ v_snapshot jsonb;
+ v_rows integer;
+BEGIN
+ IF p_confirmation IS DISTINCT FROM 'REINICIAR DATOS DE PRUEBAS' THEN
+  RAISE EXCEPTION 'Confirmation required' USING ERRCODE='42501';
+ END IF;
+ SELECT owner_id INTO v_owner FROM mf_next.test_identity WHERE singleton FOR UPDATE;
+ SELECT * INTO v_receipt FROM mf_next.test_reset_receipt WHERE id=p_receipt FOR UPDATE;
+ IF v_owner IS NULL OR v_receipt.owner_id IS DISTINCT FROM v_owner
+    OR v_receipt.consumed_at IS NOT NULL THEN
+  RAISE EXCEPTION 'Current verified test receipt required' USING ERRCODE='42501';
+ END IF;
+ PERFORM 1 FROM mf_next.private_access WHERE owner_id=v_owner AND status='suspended' FOR UPDATE;
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'Test identity must remain suspended' USING ERRCODE='42501';
+ END IF;
+ -- Serialize the repair with any pending module write before comparing the snapshot.
+ LOCK TABLE mf_next.module_state IN SHARE ROW EXCLUSIVE MODE;
+ v_snapshot:=mf_next.test_reset_snapshot();
+ IF v_snapshot IS NULL OR jsonb_array_length(v_snapshot->'modules')=0
+    OR encode(sha256(convert_to(v_snapshot::text,'UTF8')),'hex') IS DISTINCT FROM v_receipt.snapshot_sha256 THEN
+  RAISE EXCEPTION 'Test snapshot changed or is no longer eligible' USING ERRCODE='PT409';
+ END IF;
+ DELETE FROM mf_next.module_state WHERE owner_id=v_owner;
+ GET DIAGNOSTICS v_rows=ROW_COUNT;
+ UPDATE mf_next.test_reset_receipt SET consumed_at=clock_timestamp() WHERE id=p_receipt;
+ RETURN v_rows;
+END $$;
+REVOKE ALL ON FUNCTION mf_next.reset_test_modules(bigint,text) FROM PUBLIC,anon,authenticated,service_role;
+
+
 ROLLBACK;
