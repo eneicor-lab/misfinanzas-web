@@ -89,6 +89,26 @@ DO $qa$ BEGIN
  THEN RAISE EXCEPTION 'Unexpected migration QA destination'; END IF;
 END $qa$;
 SQL
+ if [[ "$MF_COMMIT_MESSAGE" == *"[dual-identity-qa]"* ]]; then
+  lab=$(pg -At -d postgres -c 'SELECT owner_id FROM mf_next.app_owner')
+  official=$(pg -At -d postgres -c "SELECT id FROM auth.users WHERE email='synthetic-second@example.invalid'")
+  pg -d postgres <<'SQL'
+INSERT INTO mf_next.accounts(owner_id,name,kind,opening_balance)
+SELECT owner_id,'Synthetic historical lab balance','cash',1234 FROM mf_next.app_owner;
+SQL
+  python3 tools/assemble-dual-identity-cutover.py --official "$official" --lab "$lab" | pg -d postgres
+  pg -d postgres <<'SQL'
+DO $qa$ BEGIN
+ IF (SELECT count(*) FROM mf_next.app_owner)<>2
+ OR NOT EXISTS (SELECT 1 FROM mf_next.platform_admin p JOIN auth.users u ON u.id=p.owner_id WHERE u.email='synthetic-second@example.invalid')
+ OR NOT EXISTS (SELECT 1 FROM mf_next.test_identity t JOIN mf_next.accounts a USING(owner_id) WHERE a.name='Synthetic historical lab balance' AND a.opening_balance=1234)
+ OR EXISTS (SELECT 1 FROM mf_next.platform_admin p JOIN mf_next.accounts a USING(owner_id))
+ THEN RAISE EXCEPTION 'Combined cutover failed to preserve identity or data isolation'; END IF;
+END $qa$;
+SQL
+  echo 'PASS combined installer with distinct official and laboratory identities'
+  exit 0
+ fi
  pg -d postgres -f /sql/CONSOLIDATED_023_055_WITH_ADMIN_CANDIDATE.sql
  pg -d postgres <<'SQL'
 DO $$ BEGIN
