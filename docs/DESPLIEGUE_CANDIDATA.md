@@ -1,0 +1,9 @@
+# Despliegue coordinado de MisFinanzas
+
+Usar la revisión candidata congelada y su evidencia de QA. Verificar en el proyecto de destino qué migraciones ya están aplicadas. La prueba aislada instala las candidatas en orden numérico desde 023 hasta 052. Los archivos históricos 023 y 024 con numeración duplicada pertenecen a la base que reproduce el entorno de QA. No ejecutar de nuevo la base instalada ni los instaladores históricos de titular único.
+
+1. Verificar un respaldo técnico recuperable del esquema, datos y Auth antes del corte. Registrar la revisión publicada y los artefactos que permiten restituir web y Android.
+2. Preparar los servicios de la misma revisión. La función `misfinanzas-invite` usa las credenciales integradas de Supabase únicamente en servidor. Comprobar que la URL HTTPS de retorno incluida en su código está permitida y que el correo de invitación llega a la cuenta sintética autorizada del entorno de validación.
+3. Confirmar el inventario de migraciones aplicadas y preparar una sola ventana coordinada para el sufijo pendiente. La 051 expone la reserva con AAL2 y la aceptación vinculada a la identidad autenticada. La 052 exige AAL2 a quienes ya tienen un factor verificado y se habilita junto con el cliente que solicita ese factor antes de abrir los datos. Comprobar esa compatibilidad también con los clientes Android instalados.
+4. Validar en el entorno de destino, con identidades sintéticas, el alta por invitación, el acceso con TOTP, la lectura y escritura propias, el rechazo cruzado y la revocación. Confirmar que el respaldo personal puede verificarse y recuperarse por su propietario.
+5. Comprobar la coincidencia de los recursos web y Android, la firma original y la actualización sin desinstalar. Publicar la web y la APK de la revisión validada y comprobar ambas descargas. Mantener la versión estable disponible para reversión.
